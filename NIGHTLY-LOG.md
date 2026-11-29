@@ -743,3 +743,4 @@ Pushed commit 7c3dc39 to main (fast-forward from 6bec943, no force-push). Live p
 - **Live:** YES. ls-remote main was 252c1af. Pushed 601f42d as a fast-forward at about 1:07 AM PT. Live version.json shows v7.9.29, and the live page loads (NET_VERSION v7.9.29, 0 page errors).
 - **Files:** screenshot /workspace/n1128/v7929-live-iphone.png (local: v7929-local-iphone.png), play zip /workspace/n1128/iron-front-v7.9.29.zip.
 - RESUME: the night's work is done. Next nightly: re-check for a new unblocked App Store item (optional: make ipad-portrait-test wait up to 5 s for the ✓ instead of a fixed 600 ms); otherwise older queue 4c HARD AI math (docs/ai-math-plan.md).
+- RESUME 2026-11-29 ~1:10 AM PT: v7.9.30 (Reduce Motion + Accessibility Nutrition Labels answers) built on branch v7930 (/workspace/n1129/wt); gate /workspace/n1129/g/sum.txt all pass vs live 15b098e (det identical; motion-test passed 2/2 alone after a 5 s wait fix). Left: FF push, live check, final entry.
