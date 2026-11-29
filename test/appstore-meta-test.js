@@ -84,5 +84,17 @@ try {
   if (!/China mainland/.test(md)) errs.push('listing: Availability must say to leave out China mainland (no game licence)');
   const js = fs.readdirSync(path.join(root, 'js')).filter(f => f.endsWith('.js')).map(f => rd('js/' + f)).join('\n');
   if (/googletag|adsbygoogle|admob|AdMob/.test(js)) errs.push('age rating says no ads but js/ has ad code'); } }
+// v7.9.30 Accessibility Nutrition Labels: every feature answered for iPhone, iPad and Mac, and the Yes answers are backed by the game.
+{ const m = md.match(/<!--a11y-->([\s\S]*?)<!--\/a11y-->/); if (!m) errs.push('listing: accessibility table (<!--a11y-->) missing'); else {
+  const A = {}; for (const row of m[1].split('\n')) { const c = row.split('|').map(x => x.trim()); if (c.length >= 7 && c[1] && !/^-+$/.test(c[1]) && c[1] !== 'Feature') A[c[1]] = c.slice(2, 5); }
+  const F = ['VoiceOver', 'Voice Control', 'Larger Text', 'Dark Interface', 'Differentiate Without Color Alone', 'Sufficient Contrast', 'Reduced Motion', 'Captions', 'Audio Descriptions'];
+  for (const f of F) if (!A[f] || A[f].some(v => !/^(Yes|No)$/.test(v))) errs.push('accessibility: "' + f + '" needs Yes/No for iPhone, iPad and Mac');
+  const yes = f => A[f] && A[f].includes('Yes');
+  if (yes('Reduced Motion')) { const mo = fs.existsSync(path.join(root, 'js/motion.js')) ? rd('js/motion.js') : '';
+    if (!/prefers-reduced-motion/.test(mo) || !/IF_MOTION/.test(rd('js/render.js')) || !/id="setMotion"/.test(rd('index.html')) || !/html\.reduceMotion \.tsSweep/.test(rd('style.css')))
+      errs.push('accessibility: Reduced Motion = Yes needs js/motion.js (device setting), the shake guard in render.js, the Settings select and the CSS'); }
+  if (yes('VoiceOver') || yes('Voice Control')) errs.push('accessibility: the 3D battlefield has no spoken labels, VoiceOver/Voice Control must stay No until audited');
+  if (yes('Captions') || yes('Audio Descriptions')) errs.push('accessibility: no dialogue or video to caption/describe, leave Captions/Audio Descriptions No');
+  if (yes('Dark Interface')) for (const f of ['privacy.html', 'support.html']) if (!/background:#05080c/.test(rd(f))) errs.push('accessibility: Dark Interface = Yes but ' + f + ' is not dark'); } }
 console.log(errs.length ? 'APPSTORE-META FAIL\n' + errs.join('\n') : `APPSTORE-META OK (name ${[...fields.name].length}/30, subtitle ${[...fields.subtitle].length}/30, keywords ${fields.keywords.length}/100, description ${[...fields.description].length}/4000)`);
 process.exit(errs.length ? 1 : 0);

@@ -136,6 +136,29 @@ Connect Help "Age ratings values and definitions" and the App Store Connect rele
   **trader**; Apple then shows the LLC's address, phone and email on the EU product page. Needs the LLC's business address, a support
   phone number and a support email (still open; see docs/app-store-readiness.md). Apple can hold EU distribution until this is verified.
 
+## Accessibility Nutrition Labels — proposed answers (Nicholas to confirm) (v7.9.30)
+App Store Connect → App Accessibility. Voluntary today (checked Nov 29 2026); Apple says it will become required for new apps and
+updates, with notice. Answer per device (iPhone, iPad, Mac). Only tick a feature if **all common tasks** work with it: first launch
+(title, How to play), Settings, buying/restoring Full Unlock, and playing a match. Ticking something that does not hold up breaks
+guideline 2.3 (accurate metadata), so when unsure the answer is No.
+
+<!--a11y-->
+| Feature | iPhone | iPad | Mac | Why |
+|---|---|---|---|---|
+| VoiceOver | No | No | No | The battlefield is a 3D canvas; units, buildings and the minimap have no spoken labels. |
+| Voice Control | No | No | No | Map orders (select, move, place) need pointing at the 3D view; build cards have no voice names. |
+| Larger Text | No | No | No | The HUD and menus use fixed font sizes and do not follow Dynamic Type / larger text. |
+| Dark Interface | Yes | Yes | Yes | Dark by default everywhere (title, menus, HUD, Settings, How to play, privacy and support pages, launch screen #05080c); no light mode or white flashes. Apple's own purchase sheet is excluded. Note: the frost and desert maps have bright ground — confirm on device that this is acceptable as game content. |
+| Differentiate Without Color Alone | No | No | No | Teams are told apart by team colour only. |
+| Sufficient Contrast | No | No | No | Not audited yet (some grey-on-dark hint text, e.g. the title footer, is low contrast). |
+| Reduced Motion | Yes | Yes | Yes | v7.9.30: follows the device's Reduce Motion setting (Settings → Reduce motion: Auto / On / Off): no camera shake, the title screen's spinning radar sweep, moving grid, drifting background and pulsing button stop, menus and How to play cards fade instead of sliding/scaling. Unit movement, explosions and arcs stay (they are the game's information). `test/motion-test.js`. |
+| Captions | No | No | No | Not applicable: no spoken dialogue, video or cut-scenes (sound effects are generated in the game). Apple says not to tick it without captioned content. |
+| Audio Descriptions | No | No | No | Not applicable: no video content. |
+<!--/a11y-->
+
+First device build: turn on Settings → Accessibility → Motion → Reduce Motion on the iPhone/iPad (System Settings → Accessibility →
+Display → Reduce motion on the Mac) and check the title screen stands still and explosions do not shake the camera.
+
 ## App Review notes (draft)
 > Iron Front is a real-time strategy game. No login is required. Single-player Skirmish, Endless and Watch modes work fully offline.
 > Online play is optional: "Play Online" hosts a private room with a code (peer-to-peer WebRTC), and "Quick Match" uses Game Center.

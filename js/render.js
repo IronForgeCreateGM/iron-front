@@ -209,7 +209,7 @@ function handleEvents() {
   }
   G.events.length = 0;
 }
-function shake(a) { R3.shake = Math.max(R3.shake || 0, a); }
+function shake(a) { if (typeof IF_MOTION !== 'undefined' && IF_MOTION.reduced()) return; R3.shake = Math.max(R3.shake || 0, a); } // v7.9.30 no camera shake with Reduce Motion
 // v6.2 SM-3 intercept: a bright interceptor streak climbs from the battery to the threat, then a white-blue burst
 function sm3Streak(bx, by, x, y, z, s) { const h0 = heightAt(bx, by) + 1.4, n = 12; for (let i = 1; i <= n; i++) { const f = i / n, px = bx + (x - bx) * f, py = by + (y - by) * f, pz = h0 + (z - h0) * f + Math.sin(f * Math.PI) * 1.2;
     FX.spark.spawn(px, py, pz, 0, 0, 0, 0.35 + 0.25 * f, 0.3 + 0.12 * f, 0.08, 0.55, 0.9, 1, 1, 0, 0); if (i % 2 === 0) puff(px, py, pz, 0.3, 1.1, 0.95, 0.5, 0.1); }

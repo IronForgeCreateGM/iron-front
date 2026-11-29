@@ -273,7 +273,10 @@ body.mobile .tsKey{display:none}
 .tsFoot{pointer-events:none;gap:16px;position:absolute;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;padding:0 calc(16px + env(safe-area-inset-left)) 0 calc(16px + env(safe-area-inset-right));color:#5f7894;font-size:11px;letter-spacing:.08em}
 @media (max-height:500px){.tsLogo{font-size:min(11vw,64px)}.tsFlags{margin:12px 0 12px;font-size:24px}.tsTag{margin-top:6px}.tsKick{margin-bottom:4px}}
 @media (max-width:520px){.tsLogo{font-size:11vw}}
-@media (prefers-reduced-motion:reduce){.tsBg,.tsGrid,.tsSweep,.tsGo{animation:none}}
+/* v7.9.30 Reduce Motion: js/motion.js sets html.reduceMotion from the device setting (prefers-reduced-motion) or Settings */
+html.reduceMotion .tsBg,html.reduceMotion .tsGrid,html.reduceMotion .tsSweep,html.reduceMotion .tsGo{animation:none}
+html.reduceMotion #menu .panel,html.reduceMotion .tsIn,html.reduceMotion .tsFlags span,html.reduceMotion #howto .htCard{animation-name:rmFade}
+@keyframes rmFade{from{opacity:0}to{opacity:1}}
 body.quiet .tsBg,body.quiet .tsGrid,body.quiet .tsSweep,body.quiet .tsGo{animation:none}
 /* lobby: cleaner header + bigger touch targets */
 #modeTabs button{min-height:36px;border-radius:999px;padding:6px 16px}
@@ -377,7 +380,7 @@ body.mobile #setup.onlineSetup .setupRow{flex-direction:column}
 #howto .htNext{flex:1;max-width:240px;margin-left:auto;background:linear-gradient(#2a6fc0,#1a4377);font-weight:600}
 #howto .htFoot{font-size:11px;color:#8ea3b8;margin-top:8px}
 @media (max-height:440px){#howto .htCard{padding:8px 16px 8px}#howto .htIc{font-size:28px;margin:0}#howto h2{font-size:18px;margin:2px 0 4px}#howto p{font-size:14px;min-height:0}#howto .htDots{margin:6px 0 4px}#howto .htFoot{display:none}}
-@media (prefers-reduced-motion:reduce){#howto .htCard{animation:none}}
+html.reduceMotion #howto .htCard{animation-name:rmFade}
 /* v7.9.17: iPhone landscape "Game vs bots": the left column (map, peace time, quick setup) was as wide as its longest option/preset row, which squeezed the seat table (Spot/Player/Team/Faction/Colour) to 0-14 px. Let the column shrink to its 38% and wrap its contents. */
 @media (max-height:520px){body.mobile:not(.mplay) #setup:not(.onlineSetup) .setupL{min-width:0;max-width:38%}
 body.mobile #setup:not(.onlineSetup) .setupL .lopts{min-width:0}
