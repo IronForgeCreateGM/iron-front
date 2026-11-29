@@ -1,7 +1,7 @@
 # Iron Front — App Store readiness checklist (iPhone + iPad + Mac, one universal app)
 
 Kept by the nightly runs. Ranked: top of "Left" = next thing to do. Seller: **MBEP Productions LLC** (being formed).
-Last updated: v7.9.29, Sat Nov 28, 2026 (v7.9.28 live Nov 27). Full how-to: APP-STORE.md (has uncommitted IAP edits — leave them).
+Last updated: v7.9.30, Sun Nov 29, 2026 (v7.9.29 live Nov 28). Full how-to: APP-STORE.md (has uncommitted IAP edits — leave them).
 
 ## Done
 - [x] Game runs fully offline (three.js vendored, no CDN); `npm run check:www` checks the app bundle is self-contained (v7.7.2).
@@ -129,6 +129,17 @@ Last updated: v7.9.29, Sat Nov 28, 2026 (v7.9.28 live Nov 27). Full how-to: APP-
       match the game (chat = Yes, no ads/location/loot boxes in js/, 13+ and China note present). Docs/tests only (no game code change).
       Note: APP-STORE.md step 5 still says "expect 9+"; fix it when the uncommitted IAP edits in APP-STORE.md are committed.
 
+- [x] **v7.9.30:** Reduce Motion (accessibility; App Store Accessibility Nutrition Labels): new `js/motion.js` follows the device's Reduce
+      Motion setting (iOS/iPadOS/macOS pass it to the web view as `prefers-reduced-motion`, live, also mid-match) with a Settings override
+      **Reduce motion: Auto (follow device) / On / Off**, kept on the device (`localStorage.ifReduceMotion`; `?motion=reduce|full` for QA). Reduced:
+      no camera shake (explosions, warheads, Grand Cannon, boss waves, walker footsteps), the title screen's spinning radar sweep, moving grid,
+      drifting background and pulsing button stand still, menu / How to play / title flags fade instead of sliding and scaling. Game play
+      visuals stay. Render/UI only (shake used Math.random, never the sim RNG; no sim/AI/replay change). Listing draft gained
+      **Accessibility Nutrition Labels** answers for iPhone/iPad/Mac (Yes: Dark Interface, Reduced Motion; No: VoiceOver, Voice Control,
+      Larger Text, Differentiate Without Color Alone, Sufficient Contrast; not applicable: Captions, Audio Descriptions) with reasons.
+      `test/motion-test.js` (18 checks); `test/appstore-meta-test.js` checks every feature is answered and the Yes answers are backed by the game;
+      `check:www` checks motion.js + the Settings select.
+
 ## Left (unblocked — nightly can do these, in order)
 1. ~~**iPad/Mac layout pass**~~ DONE v7.9.17/18/21/22 (iPad portrait match HUD v7.9.22). iPad touch HUD, menus, online lobby and Settings were checked at 1/1, 1/2, 1/3 and Stage Manager sizes.
 2. **Private-room host migration:** parked on purpose. Since v7.9.7 a private room is host + ONE friend (the other seats are closed), and with 2 humans a lost host can only mean the guest goes offline, so migration would be dead code. A tested implementation (12 s wait for the host, then elect; node tests in `recon-test.js` D2/F and `hostmig-test.js`) is saved off-repo in /workspace/n1121b/room-migration.patch for the day rooms allow 3+ humans again. (Hidden-tab host stall DONE v7.9.20.)
@@ -140,8 +151,9 @@ Last updated: v7.9.29, Sat Nov 28, 2026 (v7.9.28 live Nov 27). Full how-to: APP-
 8. ~~GPU context loss recovery (black screen after memory pressure / long background)~~ DONE v7.9.27 (found on the Nov 26 re-check).
 9. ~~Info.plist keys (export compliance, Mac category, orientations, status bar)~~ DONE v7.9.28 (found on the Nov 27 re-check).
 10. ~~Age rating answers for the current (2025/Nov 2026) questionnaire + availability (China mainland)~~ DONE v7.9.29 (found on the Nov 28 re-check).
+11. ~~Reduce Motion + Accessibility Nutrition Labels answers~~ DONE v7.9.30 (found on the Nov 29 re-check). Possible later (unblocked, bigger): Sufficient Contrast audit of HUD/menu text, and a colour-blind-friendly team marker so "Differentiate Without Color Alone" could become Yes.
 
-All unblocked readiness items are done (item 2 parked on purpose). Also re-checked Nov 28: offline play, iPhone 224 maps, hidden-tab host, onboarding/settings were already done; the ipad-portrait "768x1024 placing: ✓ not visible" failure is a test timing flake (the ✓ is shown on the next drawn frame, which under gate load can take >600 ms), not a game bug. Next nightly: re-check for any new unblocked App Store item; otherwise the older queue (4c HARD AI math, 5a infantry remodel, 5b map polish, 6 lighter AI testing, 7 ai71 flaky tests).
+All unblocked readiness items are done (item 2 parked on purpose; item 11 lists optional accessibility follow-ups). Also re-checked Nov 28: offline play, iPhone 224 maps, hidden-tab host, onboarding/settings were already done; the ipad-portrait "768x1024 placing: ✓ not visible" failure is a test timing flake (the ✓ is shown on the next drawn frame, which under gate load can take >600 ms), not a game bug. Next nightly: re-check for any new unblocked App Store item; otherwise the older queue (4c HARD AI math, 5a infantry remodel, 5b map polish, 6 lighter AI testing, 7 ai71 flaky tests).
 
 ## Blocked on the LLC / Apple Developer account (Nicholas)
 - Apple Developer Program as an **Organization** (MBEP Productions LLC, D-U-N-S number, $99/yr).
@@ -158,4 +170,5 @@ All unblocked readiness items are done (item 2 parked on purpose). Also re-check
   Jan 12 2027). Age assurance: decide (LLC/legal) whether the app must call Apple's Declared Age Range API before chat is turned on in
   regions that require it; if yes it is a small Swift plugin on the first Xcode build (v7.9.29).
 - Availability: untick China mainland in App Store Connect (no Chinese game licence) (v7.9.29).
+- Accessibility Nutrition Labels: confirm the v7.9.30 answers in App Store Connect (per device); on the first device build turn on Reduce Motion and check the title screen stands still and explosions do not shake the camera; check the frost/desert maps are acceptable for Dark Interface.
 - A support/report email for MBEP Productions LLC (player reports currently go to GitHub issues; Apple prefers a direct contact).
