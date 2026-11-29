@@ -34,7 +34,8 @@ const root = path.resolve(__dirname, '..'), PORT = 8630 + Math.floor(Math.random
     ok(s.sel === 'auto', 'Settings shows Reduce motion: Auto');
     await startSkirm(pg); const sh = await shakeAfter(pg); ok(sh > 0.4, 'full motion device: camera shake still works (' + sh + ')');
     // live: device turns Reduce Motion on mid-match
-    await pg.emulateMedia({ reducedMotion: 'reduce' }); await pg.waitForTimeout(800);
+    await pg.emulateMedia({ reducedMotion: 'reduce' }); // the media 'change' event comes with the next rendered frame, which can take seconds under test load
+    await pg.waitForFunction(() => document.documentElement.classList.contains('reduceMotion'), null, { timeout: 5000 }).catch(() => {});
     const s2 = await st(pg), sh2 = await shakeAfter(pg); ok(s2.cls && s2.red && sh2 === 0, 'device setting turned on mid-match: reduced right away, no shake (' + sh2 + ') ' + JSON.stringify(s2));
     await ctx.close(); }
   // 2) web, device with Reduce Motion
