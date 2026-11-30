@@ -1,7 +1,7 @@
 # Iron Front — App Store readiness checklist (iPhone + iPad + Mac, one universal app)
 
 Kept by the nightly runs. Ranked: top of "Left" = next thing to do. Seller: **MBEP Productions LLC** (being formed).
-Last updated: v7.9.30, Sun Nov 29, 2026 (v7.9.29 live Nov 28). Full how-to: APP-STORE.md (has uncommitted IAP edits — leave them).
+Last updated: v7.9.31, Mon Nov 30, 2026 (v7.9.30 live Nov 29). Full how-to: APP-STORE.md (has uncommitted IAP edits — leave them).
 
 ## Done
 - [x] Game runs fully offline (three.js vendored, no CDN); `npm run check:www` checks the app bundle is self-contained (v7.7.2).
@@ -139,6 +139,14 @@ Last updated: v7.9.30, Sun Nov 29, 2026 (v7.9.29 live Nov 28). Full how-to: APP-
       Larger Text, Differentiate Without Color Alone, Sufficient Contrast; not applicable: Captions, Audio Descriptions) with reasons.
       `test/motion-test.js` (18 checks); `test/appstore-meta-test.js` checks every feature is answered and the Yes answers are backed by the game;
       `check:www` checks motion.js + the Settings select.
+- [x] **v7.9.31:** Sufficient Contrast audit (Accessibility Nutrition Label → Yes). `test/contrast-test.js` + `test/contrast-lib.js` measure the WCAG
+      contrast of every visible text (2,400+ checks) on title, home, Settings, How to play, online lobby, Report a player, setup, Full Unlock offer,
+      match HUD + overlays, Endless wave panel, pause and end screens, on desktop, iPhone (App Store app, not unlocked) and iPad: normal text >= 4.5:1,
+      large >= 3:1, text over the 3D map measured on both a dark and a bright frost/desert ground. CSS-only fixes: main blue / Endless orange /
+      Online + Watch green / Skip wave buttons a shade darker; unavailable build tabs use a dashed outline + readable grey instead of 45% opacity;
+      locked build cards less dark; locked-offer buttons desaturated + dashed instead of 60% opacity; dark numbers on lobby team badges; title
+      footer + "press any key" lighter; keyboard hint, battle announcements and spectator tag get a dark backing; blinking alerts never drop below 75%.
+      `test/appstore-meta-test.js` refuses Sufficient Contrast = Yes without the audit and the key fixes. No sim/AI/unit/replay change.
 
 ## Left (unblocked — nightly can do these, in order)
 1. ~~**iPad/Mac layout pass**~~ DONE v7.9.17/18/21/22 (iPad portrait match HUD v7.9.22). iPad touch HUD, menus, online lobby and Settings were checked at 1/1, 1/2, 1/3 and Stage Manager sizes.
@@ -151,7 +159,7 @@ Last updated: v7.9.30, Sun Nov 29, 2026 (v7.9.29 live Nov 28). Full how-to: APP-
 8. ~~GPU context loss recovery (black screen after memory pressure / long background)~~ DONE v7.9.27 (found on the Nov 26 re-check).
 9. ~~Info.plist keys (export compliance, Mac category, orientations, status bar)~~ DONE v7.9.28 (found on the Nov 27 re-check).
 10. ~~Age rating answers for the current (2025/Nov 2026) questionnaire + availability (China mainland)~~ DONE v7.9.29 (found on the Nov 28 re-check).
-11. ~~Reduce Motion + Accessibility Nutrition Labels answers~~ DONE v7.9.30 (found on the Nov 29 re-check). Possible later (unblocked, bigger): Sufficient Contrast audit of HUD/menu text, and a colour-blind-friendly team marker so "Differentiate Without Color Alone" could become Yes.
+11. ~~Reduce Motion + Accessibility Nutrition Labels answers~~ DONE v7.9.30 (found on the Nov 29 re-check). ~~Sufficient Contrast audit of HUD/menu text~~ DONE v7.9.31 (label now Yes). Possible later (unblocked, bigger): a colour-blind-friendly team marker so "Differentiate Without Color Alone" could become Yes; optional: make ipad-portrait-test wait up to 5 s for the ✓.
 
 All unblocked readiness items are done (item 2 parked on purpose; item 11 lists optional accessibility follow-ups). Also re-checked Nov 28: offline play, iPhone 224 maps, hidden-tab host, onboarding/settings were already done; the ipad-portrait "768x1024 placing: ✓ not visible" failure is a test timing flake (the ✓ is shown on the next drawn frame, which under gate load can take >600 ms), not a game bug. Next nightly: re-check for any new unblocked App Store item; otherwise the older queue (4c HARD AI math, 5a infantry remodel, 5b map polish, 6 lighter AI testing, 7 ai71 flaky tests).
 
@@ -170,5 +178,5 @@ All unblocked readiness items are done (item 2 parked on purpose; item 11 lists 
   Jan 12 2027). Age assurance: decide (LLC/legal) whether the app must call Apple's Declared Age Range API before chat is turned on in
   regions that require it; if yes it is a small Swift plugin on the first Xcode build (v7.9.29).
 - Availability: untick China mainland in App Store Connect (no Chinese game licence) (v7.9.29).
-- Accessibility Nutrition Labels: confirm the v7.9.30 answers in App Store Connect (per device); on the first device build turn on Reduce Motion and check the title screen stands still and explosions do not shake the camera; check the frost/desert maps are acceptable for Dark Interface.
+- Accessibility Nutrition Labels: confirm the v7.9.30/v7.9.31 answers (Sufficient Contrast = Yes since v7.9.31) in App Store Connect (per device); on the first device build glance at the HUD on a snowy map in bright light; on the first device build turn on Reduce Motion and check the title screen stands still and explosions do not shake the camera; check the frost/desert maps are acceptable for Dark Interface.
 - A support/report email for MBEP Productions LLC (player reports currently go to GitHub issues; Apple prefers a direct contact).
