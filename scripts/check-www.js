@@ -41,6 +41,7 @@ if (!/src="js\/extlinks\.js/.test(html) || !fs.existsSync(path.join(www, 'js/ext
 if (!/src="js\/gpuloss\.js/.test(html) || !fs.existsSync(path.join(www, 'js/gpuloss.js'))) errs.push('index.html must load js/gpuloss.js (GPU context loss recovery, v7.9.27)');
 if (!/src="js\/appfeel\.js/.test(html) || !fs.existsSync(path.join(www, 'js/appfeel.js'))) errs.push('index.html must load js/appfeel.js (no web view menu / page zoom / image drag in the app, v7.9.26)');
 if (!/src="js\/motion\.js/.test(html) || !fs.existsSync(path.join(www, 'js/motion.js')) || !html.includes('id="setMotion"')) errs.push('index.html must load js/motion.js and offer Settings > Reduce motion (v7.9.30 accessibility)');
+if (!/src="js\/teamshape\.js/.test(html) || !fs.existsSync(path.join(www, 'js/teamshape.js')) || !html.includes('id="setTShape"')) errs.push('index.html must load js/teamshape.js and offer Settings > Team shapes (v7.9.32 accessibility: Differentiate Without Color Alone)');
 if (!/src="js\/bgtick\.js/.test(html) || !fs.existsSync(path.join(www, 'js/bgtick.js'))) errs.push('index.html must load js/bgtick.js before main.js/relay.js (hidden-tab timers, v7.9.20)');
 warn.forEach(w => console.log('NOTE ' + w));
 console.log(`www/: ${n} files, ${(bytes / 1048576).toFixed(1)} MB, ${refs.length} references checked, version ${pkg}`);

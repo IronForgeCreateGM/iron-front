@@ -527,13 +527,13 @@ function lobbySelfTest() {
 
 // ===== end-game stats + army graph =====
 function endStatsHTML() {
-  const rows = G.players.map(P => `<tr style="color:${MMCOL[P.team]}"><td>${FACTIONS[P.fac].flag} ${typeof netEsc === 'function' ? netEsc(P.name) : P.name}</td><td>Team ${P.ally + 1} (${TEAM_LET[P.ally] || '?'})</td><td>${P.stats.kills}</td><td>${P.stats.lost}</td><td>$${Math.floor(P.stats.mined)}</td><td>${P.stats.built || 0}</td><td>${P.out ? 'eliminated' : 'alive'}</td></tr>`).join('');
+  const rows = G.players.map(P => `<tr style="color:${MMCOL[P.team]}"><td>${window.IF_TSHAPE ? IF_TSHAPE.html(P.team) : ''}${FACTIONS[P.fac].flag} ${typeof netEsc === 'function' ? netEsc(P.name) : P.name}</td><td>Team ${P.ally + 1} (${TEAM_LET[P.ally] || '?'})</td><td>${P.stats.kills}</td><td>${P.stats.lost}</td><td>$${Math.floor(P.stats.mined)}</td><td>${P.stats.built || 0}</td><td>${P.out ? 'eliminated' : 'alive'}</td></tr>`).join('');
   return `Time ${Math.floor(G.time / 60)}:${String(Math.floor(G.time % 60)).padStart(2, '0')}<table class="est"><tr><th>Player</th><th>Team</th><th>Kills</th><th>Lost</th><th>Mined</th><th>Built</th><th></th></tr>${rows}</table><canvas id="endGraph" width="520" height="150"></canvas><div style="font-size:11px;color:#9ab">Army value over time</div>`;
 }
 function drawEndGraph() {
   const c = document.getElementById('endGraph'); if (!c || G.hist.length < 2) return; const x = c.getContext('2d'), H = G.hist, mx = Math.max(1, ...H.flatMap(h => h.p.map(p => p.army)));
   x.strokeStyle = 'rgba(255,255,255,.12)'; for (let i = 1; i < 4; i++) { x.beginPath(); x.moveTo(0, i * 37.5); x.lineTo(520, i * 37.5); x.stroke(); }
-  G.players.forEach((P, k) => { x.strokeStyle = MMCOL[k]; x.lineWidth = 2; x.beginPath(); H.forEach((h, i) => { const px = i / (H.length - 1) * 510 + 5, py = 145 - h.p[k].army / mx * 135; i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.stroke(); });
+  G.players.forEach((P, k) => { x.strokeStyle = MMCOL[k]; x.lineWidth = 2; x.beginPath(); H.forEach((h, i) => { const px = i / (H.length - 1) * 510 + 5, py = 145 - h.p[k].army / mx * 135; i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.stroke(); if (window.IF_TSHAPE && IF_TSHAPE.on() && k < 8) IF_TSHAPE.draw(x, k, 511, 145 - H[H.length - 1].p[k].army / mx * 135, 4.5, MMCOL[k], 1.2); }); // v7.9.32 shape at each line's end
 }
 
 // ===== online: stall / status overlay =====

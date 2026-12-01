@@ -434,10 +434,12 @@ function minimap() {
     b.putImageData(img, 0, 0);
   }
   x.imageSmoothingEnabled = true; x.drawImage(UI.mmBase, 0, 0, c.width, c.height);
-  for (const e of G.ents) { if (!visibleTo0(e)) continue; x.fillStyle = MMCOL[e.team] || '#ff5040'; if (e.kind === 'b') x.fillRect(e.tx * s, e.ty * s, e.w * s, e.h * s); else x.fillRect(e.x * s - 1.5, e.y * s - 1.5, 3, 3); }
-  for (const d of G.derricks || []) { if (d.op) { x.fillStyle = d.owner >= 0 ? MMCOL[d.owner] : '#ffd060'; x.beginPath(); x.moveTo(d.x * s, d.y * s - 5); x.lineTo(d.x * s + 5, d.y * s); x.lineTo(d.x * s, d.y * s + 5); x.lineTo(d.x * s - 5, d.y * s); x.closePath(); x.fill(); x.strokeStyle = '#000'; x.stroke(); continue; } x.fillStyle = d.owner >= 0 ? MMCOL[d.owner] : '#ddd'; x.fillRect(d.x * s - 2.5, d.y * s - 2.5, 5, 5); x.strokeStyle = '#000'; x.strokeRect(d.x * s - 2.5, d.y * s - 2.5, 5, 5); }
+  const TS = window.IF_TSHAPE && IF_TSHAPE.on() ? IF_TSHAPE : null; // v7.9.32 team shapes (colour-blind friendly)
+  for (const e of G.ents) { if (!visibleTo0(e)) continue; x.fillStyle = MMCOL[e.team] || '#ff5040'; if (TS && e.team >= 0 && e.team < 8) { if (e.kind === 'b') TS.draw(x, e.team, (e.tx + e.w / 2) * s, (e.ty + e.h / 2) * s, Math.max(3.2, Math.min(e.w, e.h) * s * 0.55), null, 1); else TS.draw(x, e.team, e.x * s, e.y * s, 2.3, null, 0.8); continue; } if (e.kind === 'b') x.fillRect(e.tx * s, e.ty * s, e.w * s, e.h * s); else x.fillRect(e.x * s - 1.5, e.y * s - 1.5, 3, 3); }
+  for (const d of G.derricks || []) { if (d.op) { x.fillStyle = d.owner >= 0 ? MMCOL[d.owner] : '#ffd060'; x.beginPath(); x.moveTo(d.x * s, d.y * s - 5); x.lineTo(d.x * s + 5, d.y * s); x.lineTo(d.x * s, d.y * s + 5); x.lineTo(d.x * s - 5, d.y * s); x.closePath(); x.fill(); x.strokeStyle = '#000'; x.stroke(); continue; } if (TS && d.owner >= 0 && d.owner < 8) { TS.draw(x, d.owner, d.x * s, d.y * s, 3, null, 1); continue; } x.fillStyle = d.owner >= 0 ? MMCOL[d.owner] : '#ddd'; x.fillRect(d.x * s - 2.5, d.y * s - 2.5, 5, 5); x.strokeStyle = '#000'; x.strokeRect(d.x * s - 2.5, d.y * s - 2.5, 5, 5); }
   x.fillStyle = '#5fe8c4'; for (const [vx, vy] of G.vents || []) { x.beginPath(); x.arc((vx + 0.5) * s, (vy + 0.5) * s, 3, 0, 7); x.fill(); }
   for (const p of UI.pings) { x.strokeStyle = `rgba(255,80,60,${p.t / 3})`; x.lineWidth = 2; x.beginPath(); x.arc(p.x * s, p.y * s, (3 - p.t) * 10 % 12 + 4, 0, 7); x.stroke(); }
+  if (TS && !G.spectate && !G.watch && G.players && G.players[ME] && ME >= 0 && ME < 8) { const k = Math.max(1, Math.min(3, c.width / (c.clientWidth || c.width))), yy = c.height - 9 * k; x.font = `bold ${Math.round(10 * k)}px system-ui,sans-serif`; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillStyle = 'rgba(0,0,0,.7)'; x.fillRect(2 * k, c.height - 16 * k, 44 * k, 14 * k); x.fillStyle = '#fff'; x.fillText('You', 5 * k, yy); TS.draw(x, ME, 36 * k, yy, 4.2 * k, null, 1.2 * k); x.textBaseline = 'alphabetic'; } // which shape is mine
   if (R3.viewPts) { const v = R3.viewPts; x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 1; x.beginPath(); x.moveTo(v[0].x * s, v[0].y * s); x.lineTo(v[1].x * s, v[1].y * s); x.lineTo(v[3].x * s, v[3].y * s); x.lineTo(v[2].x * s, v[2].y * s); x.closePath(); x.stroke(); }
 }
 function overlay() {
@@ -447,17 +449,20 @@ function overlay() {
   const mode = UI.set.hbars, far = R3.cam.d > 48, nE = G.ents.length;
   // v7.8.1: under load, prefer selected/hover/construction bars; cap extras
   const lite = nE > 350, barCap = lite ? 90 : 200; let bars = 0;
+  const TS = window.IF_TSHAPE && IF_TSHAPE.on() ? IF_TSHAPE : null; // v7.9.32 team shapes: badge on buildings + next to bars
   for (const e of G.ents) {
     const important = e.sel || e.id === R3.hoverId || (e.con && e.team === ME);
     const show = mode === 'always' || important || (mode === 'smart' && e.hp < e.mhp && (!lite || !far));
     const rl = (!far && (e.kind === 'u' || (e.kind === 'b' && BT[e.t].wpn))) ? rsLvl(e.team, resCat(e)) : 1;
-    if ((!show && rl < 2) || !visibleTo0(e) || !inView(e.x, e.y)) continue;
+    const badge = TS && e.team >= 0 && e.team < 8 && (e.kind === 'b' || show);
+    if ((!show && rl < 2 && !badge) || !visibleTo0(e) || !inView(e.x, e.y)) continue;
     if (show && !important && ++bars > barCap) continue;
     const rs = e.kind === 'u' ? (R3.rs.get(e.id) || e) : e;
     const top = e.kind === 'b' ? 1.9 : (rs.z || 0) + (UT[e.t].armor === 'inf' ? 0.8 : 0.95);
     const p = worldToScreen(rs.x, e.kind === 'b' ? e.ty + 0.2 : rs.y, (e.kind === 'b' ? heightAt(e.x, e.y) : 0) + top); if (p.behind) continue;
     const z = 30 / R3.cam.d, w = (e.kind === 'b' ? e.w * 18 : Math.max(18, UT[e.t].r * 50)) * z, f = Math.max(0, e.hp / e.mhp), segs = Math.max(1, Math.round(e.mhp / 100));
     if (rl > 1) { x.strokeStyle = rl > 2 ? '#ffd23d' : '#9fd8ff'; x.lineWidth = 1.6; for (let c = 0; c < rl - 1; c++) { const cx = p.x - w / 2 - 7, cy = p.y + 3 - c * 4; x.beginPath(); x.moveTo(cx - 3, cy); x.lineTo(cx, cy - 3); x.lineTo(cx + 3, cy); x.stroke(); } } // v6.2 research chevrons
+    if (badge) { const br = Math.max(3.2, Math.min(e.kind === 'b' ? 6.5 : 4.5, (e.kind === 'b' ? 6.5 : 4.5) * z)); TS.draw(x, e.team, p.x - w / 2 - br - (foe(e.team, ME) ? 6 : 3), p.y + 1.5, br); }
     if (!show) continue;
     x.fillStyle = 'rgba(0,0,0,.75)'; x.fillRect(p.x - w / 2 - 1, p.y - 1, w + 2, 5);
     x.fillStyle = f > 0.6 ? '#4dff7a' : f > 0.3 ? '#ffd23d' : '#ff4d3d'; x.fillRect(p.x - w / 2, p.y, w * f, 3);
