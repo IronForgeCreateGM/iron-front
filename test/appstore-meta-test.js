@@ -99,6 +99,9 @@ try {
     const lb = css.match(/\.item\.locked\{filter:grayscale\(1\) brightness\(([\d.]+)\)/); if (!lb || +lb[1] < 0.62) errs.push('accessibility: Sufficient Contrast = Yes but locked build cards are darkened below 4.5:1 (brightness < .62)');
     if (!/#announce\{[^}]*background:rgba\(/.test(css) || !/#hint\{[^}]*background:rgba\(/.test(css)) errs.push('accessibility: Sufficient Contrast = Yes but battlefield announcements / hints have no backing (unreadable on frost/desert maps)');
     if (/ulocked\{opacity:\.[0-6]/.test(css) || /#2a6fc0/i.test(css)) errs.push('accessibility: Sufficient Contrast = Yes but the old low-contrast colours are back (locked buttons opacity / #2a6fc0 main buttons)'); }
+  if (yes('Differentiate Without Color Alone')) { const ex = f => fs.existsSync(path.join(root, f)), ts = ex('js/teamshape.js') ? rd('js/teamshape.js') : ''; // v7.9.32 team shapes
+    if (!ts || !/let pref = 'on'/.test(ts) || !/src="js\/teamshape\.js/.test(rd('index.html')) || !/id="setTShape"/.test(rd('index.html')) || !/IF_TSHAPE/.test(rd('js/ui.js')) || !/IF_TSHAPE/.test(rd('js/main.js')) || !ex('test/teamshape-test.js'))
+      errs.push('accessibility: Differentiate Without Color Alone = Yes needs js/teamshape.js (On by default), the Settings select, the overlay/minimap/end-screen wiring and test/teamshape-test.js'); }
   if (yes('VoiceOver') || yes('Voice Control')) errs.push('accessibility: the 3D battlefield has no spoken labels, VoiceOver/Voice Control must stay No until audited');
   if (yes('Captions') || yes('Audio Descriptions')) errs.push('accessibility: no dialogue or video to caption/describe, leave Captions/Audio Descriptions No');
   if (yes('Dark Interface')) for (const f of ['privacy.html', 'support.html']) if (!/background:#05080c/.test(rd(f))) errs.push('accessibility: Dark Interface = Yes but ' + f + ' is not dark'); } }
