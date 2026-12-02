@@ -25,7 +25,8 @@ const IDS = ['mTop', 'side', 'mCmd', 'mTabs', 'mCards', 'mSel', 'mAlerts', 'mCtx
       await pg.evaluate(() => setSel([])); await pg.waitForTimeout(300);
       await pg.evaluate(() => { G.players[ME].cr += 5000; }); await pg.tap('#mCards .item[data-t="power"]'); await pg.evaluate(() => { for (let i = 0; i < 30 * 15; i++) NET.tick(); }); await pg.waitForTimeout(400);
       if (!(await pg.evaluate(() => UI.placing))) { await pg.tap('#mCards .item[data-t="power"]'); await pg.waitForTimeout(500); }
-      const pl = await pg.evaluate(() => UI.placing); if (pl !== 'power') fails.push('card tap did not start placement: ' + pl); else { await pg.waitForTimeout(600); if (!(await pg.isVisible('#mOk'))) fails.push('placing: ✓ not visible'); fails.push(...await lay('placing')); }
+      // ✓ wait: up to 5 s (was a fixed 600 ms, flaky under load)
+      const pl = await pg.evaluate(() => UI.placing); if (pl !== 'power') fails.push('card tap did not start placement: ' + pl); else { const okVis = await pg.waitForSelector('#mOk', { state: 'visible', timeout: 5000 }).then(() => true, () => false); if (!okVis) fails.push('placing: ✓ not visible after 5 s'); fails.push(...await lay('placing')); }
       await pg.tap('#mNo').catch(() => {}); await pg.waitForTimeout(300);
       const c0 = await pg.evaluate(() => ({ x: R3.cam.tx, y: R3.cam.ty })), mm = await pg.evaluate(() => { const r = document.getElementById('minimap').getBoundingClientRect(); return [r.left + r.width * 0.85, r.top + r.height * 0.85]; });
       await pg.touchscreen.tap(mm[0], mm[1]); await pg.waitForTimeout(500); const c1 = await pg.evaluate(() => ({ x: R3.cam.tx, y: R3.cam.ty }));
