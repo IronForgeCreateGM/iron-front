@@ -476,7 +476,7 @@ function overlay() {
     if (e.t === 'harv' && e.load > 0) { x.fillStyle = '#e8b030'; x.fillRect(p.x - w / 2, p.y + 4, w * e.load / HARV_CAP, 2); }
     if (e.sel && e.kind === 'b' && e.rally && e.team === ME) { const r = worldToScreen(e.rally.x, e.rally.y, heightAt(e.rally.x, e.rally.y)); x.strokeStyle = 'rgba(120,255,140,.7)'; x.setLineDash([5, 5]); x.beginPath(); x.moveTo(p.x, p.y + 20); x.lineTo(r.x, r.y); x.stroke(); x.setLineDash([]); x.fillStyle = '#7f8'; x.fillRect(r.x - 1, r.y - 14, 2, 14); x.fillRect(r.x + 1, r.y - 14, 9, 6); }
     if (e.sel && e.kind === 'u' && e.team === ME && (e.path.length || (e.wq && e.wq.length)) && UI.sel.length <= 24 && !far) {
-      x.strokeStyle = e.order === 'amove' ? 'rgba(255,120,90,.55)' : 'rgba(120,255,140,.45)'; x.setLineDash(e.order === 'amove' ? [8, 3, 2, 3] : [3, 4]); // v7.9.32 attack-move also differs by dash, not only colour x.beginPath(); let q = worldToScreen(rs.x, rs.y, 0.05); x.moveTo(q.x, q.y);
+      x.strokeStyle = e.order === 'amove' ? 'rgba(255,120,90,.55)' : 'rgba(120,255,140,.45)'; x.setLineDash(e.order === 'amove' ? [8, 3, 2, 3] : [3, 4]); x.beginPath(); let q = worldToScreen(rs.x, rs.y, 0.05); x.moveTo(q.x, q.y); // v7.9.32 attack-move also differs by dash, not only colour
       for (const pt of e.path) { q = worldToScreen(pt.x, pt.y, heightAt(pt.x, pt.y)); x.lineTo(q.x, q.y); }
       for (const pt of (e.wq || [])) { q = worldToScreen(pt.x, pt.y, heightAt(pt.x, pt.y)); x.lineTo(q.x, q.y); }
       x.stroke(); x.setLineDash([]);
