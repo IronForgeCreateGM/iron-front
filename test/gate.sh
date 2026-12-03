@@ -1,0 +1,29 @@
+#!/bin/bash
+# Nightly release gate (v7.9.33): det73/det74/spawn-det vs a base worktree (usually the live main), node suite, browser suite
+# (incl. render-stability-test since Dec 2 and block-test since v7.9.33) and check:www. A browser test that fails under the
+# parallel load is rerun ALONE once at the end (known timing flakes: mobile-play "card tap -> ready", ipad-portrait, contrast fade);
+# a test that also fails alone is a real failure.
+# usage: test/gate.sh <base-worktree> <out-dir> [heartbeat-file]     (run from anywhere; tests the worktree this script lives in)
+# result: <out-dir>/sum.txt, last line "GATE PASS" or "GATE FAIL: ...". Needs google-chrome + playwright-core (NODE_PATH) like the tests.
+set -u
+[ -z "${NODE_PATH:-}" ] && [ -d /usr/local/lib/pnpm/5/.pnpm/playwright-core@1.59.1/node_modules ] && export NODE_PATH=/usr/local/lib/pnpm/5/.pnpm/playwright-core@1.59.1/node_modules
+d=$(cd "$(dirname "$0")/.." && pwd); base=$(cd "$1" && pwd); G=$2; HBF=${3:-}
+mkdir -p "$G/det" "$G/node" "$G/br"; cd "$d"
+( exec python3 -m http.server 8765 >/dev/null 2>&1 ) & SRV=$!; sleep 1
+HB=; if [ -n "$HBF" ]; then ( while sleep 240; do date > "$HBF"; done ) & HB=$!; fi
+S=$G/sum.txt; echo "GATE start $(date) sha=$(git rev-parse --short HEAD) base=$(git -C "$base" rev-parse --short HEAD)" > $S
+NODE_T="units-test appstore-meta-test appstore-shots-meta-test chatsafe-test namesafe-test net-test netsec-test lobby-ready-test replay-test"
+BR_T="render-stability block teamshape contrast motion gpuloss appfeel appweb howto setup-layout hud-short ipad-portrait report-lobby extlinks privacy chatsafe-browser mobile-play mobile replay ui7 flags fogkeys mapgate unlock apppause v7914-mobile-perf"
+PIDS=()
+for x in base wt; do ( src=$([ $x = base ] && echo "$base" || echo "$d")
+  for k in det73-test det74-test spawn-det; do timeout 1200 node "$d/test/$k.js" "$src" > "$G/det/$k-$x.log" 2>&1; echo "$k-$x exit=$?" >> $S; done ) & PIDS+=($!); done
+( for t in $NODE_T; do timeout 900 node test/$t.js > $G/node/$t.log 2>&1; echo "$t exit=$?" >> $S; done
+  for t in $BR_T; do timeout 900 node test/$t-test.js > $G/br/$t.log 2>&1; echo "br-$t exit=$?" >> $S; done
+  npm run check:www > $G/www.log 2>&1; echo "www exit=$?" >> $S ) & PIDS+=($!)
+wait "${PIDS[@]}"
+for k in det73-test det74-test spawn-det; do cmp -s $G/det/$k-base.log $G/det/$k-wt.log && echo "$k identical=True" >> $S || echo "$k identical=False" >> $S; done
+for t in $(grep -oP '^br-\K[\w-]+(?= exit=[1-9])' $S); do timeout 900 node test/$t-test.js > $G/br/$t-alone.log 2>&1; echo "br-$t alone exit=$?" >> $S; done
+kill $SRV ${HB:-} 2>/dev/null
+bad=$(grep -E ' exit=[1-9]|identical=False' $S | grep -v '^br-' ; for t in $(grep -oP '^br-\K[\w-]+(?= exit=[1-9])' $S); do grep -q "^br-$t alone exit=0" $S || echo "br-$t"; done)
+echo "GATE done $(date)" >> $S
+if [ -z "$bad" ]; then echo "GATE PASS" >> $S; exit 0; else echo "GATE FAIL: $(echo $bad | tr '\n' ' ')" >> $S; exit 1; fi

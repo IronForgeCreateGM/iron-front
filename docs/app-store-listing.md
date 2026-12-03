@@ -111,7 +111,7 @@ Connect Help "Age ratings values and definitions" and the App Store Connect rele
 - **Age assurance (blocked on the LLC / Xcode):** in places where the law requires it, Apple shares an age range through the
   **Declared Age Range** API and the developer must check it. The game has no accounts and keeps chat off by default, but whether
   MBEP Productions LLC must call the API before turning chat on is a legal call for the LLC; it would be a small Swift plugin later.
-- **Review notes:** mention the chat safety (off by default, filter, mute, report), see "App Review notes" below.
+- **Review notes:** mention the chat safety (off by default, filter, mute, block, report), see "App Review notes" below.
 
 ## Availability (countries and regions) — proposed
 - All regions **except China mainland**: games sold there (paid, or with in-app purchases) need a Chinese game licence (ISBN approval
@@ -165,7 +165,8 @@ Display → Reduce motion on the Mac) and check the title screen stands still an
 > To test the in-app purchase: tap Brazil, Iran, China or Japan in the country picker (or a locked map) to open the Full Unlock sheet;
 > Settings → Restore purchases restores it. The app collects no data.
 > Lobby chat (private rooms only) is off by default; players turn it on with 💬. Offensive words are masked, 🔇 mutes a player,
-> and ⚑ Report a player opens a report form.
+> 🚫 Block (next to a player's name in the lobby) hides their chat, removes them from a room you host and keeps them out of your
+> rooms (a guest who blocks the host leaves; Quick Match never starts with a blocked player), and ⚑ Report a player opens a report form.
 
 ## Screenshots
 <!-- v7.9.15 -->

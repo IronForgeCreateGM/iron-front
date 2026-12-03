@@ -425,3 +425,6 @@ body.mobile.mplay #waveHud{right:max(6px,env(safe-area-inset-right));top:calc(ma
 body.mobile.mplay #msg{top:calc(max(4px,env(safe-area-inset-top)) + min(30vmin,124px) + 272px);max-width:calc(100vw - 140px)}
 body.mobile.mplay #mPlace{bottom:calc(max(4px,env(safe-area-inset-bottom)) + 272px)}
 }
+/* v7.9.33 block a player (online lobby) */
+.onPeer .onBlock{font-size:12px;padding:4px 8px;margin:0 6px 0 auto;min-height:30px;background:#3a1d1d;color:#ffe0e0;border:1px solid #b55;border-radius:4px;cursor:pointer;flex:none}
+body.mobile #onPeers .onPeer .onBlock{min-height:44px;font-size:14px;padding:6px 10px}

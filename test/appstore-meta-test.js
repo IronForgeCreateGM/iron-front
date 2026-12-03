@@ -78,6 +78,9 @@ try {
   for (const q of Q) if (!A[q]) errs.push('age rating: no answer for "' + q + '"');
   if (A['Messaging and Chat'] !== 'Yes') errs.push('age rating: the lobby has chat, Messaging and Chat must be Yes');
   if (!fs.existsSync(path.join(root, 'js/chatsafe.js'))) errs.push('age rating answers rely on js/chatsafe.js (filter/mute/report)');
+  { const cs = rd('js/chatsafe.js'), on = rd('js/online.js'), sup = rd('support.html'); // v7.9.33 guideline 1.2: users can block abusive users
+    if (!/function chatBlock\(/.test(cs) || !/function onlBlockPlayer\(/.test(on) || !/onlIsBlocked\(d\.name\)/.test(on) || !/id="chatBlockedN"/.test(rd('index.html'))) errs.push('guideline 1.2: block a player (chatBlock / onlBlockPlayer / host refuses blocked names / Unblock all) missing');
+    if (!/Block a player/.test(sup) || !/🚫 Block/.test(md)) errs.push('guideline 1.2: support page and review notes must explain Block'); }
   if (A['Realistic Violence'] === 'Frequent') errs.push('age rating: Frequent realistic violence would make it 18+');
   for (const q of ['Advertising', 'Shared Location', 'Loot Boxes', 'Gambling']) if (A[q] && !/^(No|None)$/.test(A[q])) errs.push('age rating: ' + q + ' should be No/None');
   if (!/Expected rating: 13\+/.test(md)) errs.push('age rating: expected rating (13+) missing');

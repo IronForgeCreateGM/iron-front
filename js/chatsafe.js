@@ -3,6 +3,9 @@
 //  - per-player mute: the 🔇 button on a chat line hides that player's messages (saved on this device)
 //  - chat on/off: the 💬 button turns lobby chat off entirely (OFF by default in the App Store app, ON on the web)
 //  - report: the ⚑ Report link opens the support page's "Report a player" section
+//  - v7.9.33 block: 🚫 Block next to a player's name in the online lobby hides their chat, removes them from a room you host
+//    (and refuses them if they try to join again), or leaves a room they host; Quick Match never starts with them. Saved on this
+//    device only (by player name, no accounts); "Unblock all" in the chat tools undoes it.
 // Pure helpers (chatFilter / chatIsBad) run in node too (test/chatsafe-test.js). No sim/AI/net-protocol change.
 const CHAT_SUB = ['fuck', 'fck', 'cunt', 'nigg', 'niga', 'fagot', 'faggot', 'whore', 'bitch', 'motherf', 'kike', 'retard', 'asshole', 'shit', 'pussy', 'wanker', 'tranny', 'wetback', 'cocksuck', 'dickhead', 'bullshit', 'jackass', 'dumbass', 'slut'];
 const CHAT_EXACT = ['fuk', 'fuks', 'fuking', 'fukin', 'fuker', 'ass', 'arse', 'dick', 'dicks', 'cock', 'cocks', 'tits', 'titties', 'twat', 'wank', 'jizz', 'cum', 'porn', 'rape', 'raped', 'rapist', 'raping', 'spic', 'chink', 'gook', 'dyke', 'fag', 'fags', 'kys', 'nazi', 'nazis', 'hitler', 'bastard', 'bastards', 'prick', 'stfu', 'gtfo', 'wtf', 'milf', 'coon', 'homo'];
@@ -25,7 +28,7 @@ function chatFilter(t) {
   return t.replace(/[A-Za-z0-9@$!|+€']+/g, w => chatIsBad(w) ? w[0] + '*'.repeat(Math.max(2, w.length - 1)) : w);
 }
 // ---- browser-side settings (localStorage) ----
-const CHAT = { muted: null };
+const CHAT = { muted: null, blocked: null };
 function chatStore() { try { return window.localStorage; } catch (e) { return null; } }
 function chatNative() { try { return typeof unlockIsNative === 'function' && !!unlockIsNative(); } catch (e) { return false; } }
 function chatEnabled() { const ls = chatStore(), v = ls && ls.getItem('if_chat'); if (v === 'on') return true; if (v === 'off') return false; return !chatNative(); }
@@ -33,10 +36,18 @@ function chatSetEnabled(on) { const ls = chatStore(); if (ls) ls.setItem('if_cha
 function chatMuted() { if (CHAT.muted) return CHAT.muted; let a = []; try { a = JSON.parse((chatStore() || { getItem: () => null }).getItem('if_chatMute') || '[]'); } catch (e) { a = []; } CHAT.muted = new Set(Array.isArray(a) ? a.map(x => String(x).toLowerCase()).slice(0, 60) : []); return CHAT.muted; }
 function chatSaveMuted() { const ls = chatStore(); if (ls) ls.setItem('if_chatMute', JSON.stringify([...chatMuted()].slice(-60))); }
 function chatIsMuted(name) { return chatMuted().has(String(name || '').toLowerCase()); }
+// v7.9.33 block list (guideline 1.2 "the ability to block abusive users"): lower-cased display names, newest 60 kept
+function chatBlocked() { if (CHAT.blocked) return CHAT.blocked; let a = []; try { a = JSON.parse((chatStore() || { getItem: () => null }).getItem('if_chatBlock') || '[]'); } catch (e) { a = []; } CHAT.blocked = new Set(Array.isArray(a) ? a.map(x => String(x).toLowerCase().slice(0, 40)).filter(Boolean).slice(-60) : []); return CHAT.blocked; }
+function chatSaveBlocked() { const ls = chatStore(); if (ls) ls.setItem('if_chatBlock', JSON.stringify([...chatBlocked()].slice(-60))); }
+function chatIsBlocked(name) { const k = String(name || '').toLowerCase(); return !!k && chatBlocked().has(k); }
+function chatBlock(name, on) {
+  const k = String(name || '').toLowerCase().slice(0, 40); if (!k) return; if (on === false) chatBlocked().delete(k); else { chatBlocked().delete(k); chatBlocked().add(k); } chatSaveBlocked(); chatApplyUi();
+}
+function chatHidden(name) { return chatIsMuted(name) || chatIsBlocked(name); }
 function chatMute(name, on) {
   const k = String(name || '').toLowerCase(); if (!k) return; if (on === false) chatMuted().delete(k); else chatMuted().add(k); chatSaveMuted();
   if (typeof document === 'undefined') return;
-  document.querySelectorAll('#chatLog .chatLine').forEach(d => { if (d.dataset.from === k) d.style.display = on === false ? '' : 'none'; });
+  document.querySelectorAll('#chatLog .chatLine').forEach(d => { if (d.dataset.from === k) d.style.display = on === false && !chatIsBlocked(k) ? '' : 'none'; });
   chatApplyUi();
 }
 // adds one line to #chatLog. `from` = sender name for player messages (null for "* system" lines)
@@ -49,7 +60,7 @@ function chatAddLine(t, from) {
     if (!isMe) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chatMute'; b.textContent = '🔇'; b.title = 'Mute ' + chatFilter(from) + ' (hide their messages)'; b.onclick = ev => { ev.stopPropagation(); chatMute(from, true); }; d.appendChild(b); }
   }
   d.appendChild(document.createTextNode(chatFilter(t)));
-  const hide = from != null && (!chatEnabled() || chatIsMuted(from)); if (hide) d.style.display = 'none'; // kept (hidden) so Unmute / Chat on can show it again
+  const hide = from != null && (!chatEnabled() || chatHidden(from)); if (hide) d.style.display = 'none'; // kept (hidden) so Unmute / Chat on can show it again
   e.appendChild(d); while (e.children.length > 200) e.removeChild(e.firstChild); e.scrollTop = 1e9; return !hide;
 }
 function chatApplyUi() {
@@ -57,13 +68,15 @@ function chatApplyUi() {
   const on = chatEnabled(), tg = document.getElementById('chatToggle'), inp = document.getElementById('chatIn'), log = document.getElementById('chatLog'), mu = document.getElementById('chatMutedN');
   if (tg) { tg.textContent = on ? '💬 Chat on' : '🔕 Chat off'; tg.classList.toggle('off', !on); tg.title = on ? 'Turn lobby chat off (hides all player messages)' : 'Turn lobby chat on'; }
   if (inp) { inp.disabled = !on; inp.placeholder = on ? 'Chat… (Enter) — be kind' : 'Chat is off'; }
-  if (log) { log.classList.toggle('chatOff', !on); log.querySelectorAll('.chatLine').forEach(d => { if (d.dataset.from) d.style.display = (on && !chatIsMuted(d.dataset.from)) ? '' : 'none'; }); }
+  if (log) { log.classList.toggle('chatOff', !on); log.querySelectorAll('.chatLine').forEach(d => { if (d.dataset.from) d.style.display = (on && !chatHidden(d.dataset.from)) ? '' : 'none'; }); }
   const n = chatMuted().size; if (mu) { mu.style.display = n ? '' : 'none'; mu.textContent = `Unmute all (${n})`; }
+  const bl = document.getElementById('chatBlockedN'), nb = chatBlocked().size; if (bl) { bl.style.display = nb ? '' : 'none'; bl.textContent = `Unblock all (${nb})`; bl.title = 'Blocked on this device: ' + [...chatBlocked()].join(', '); }
 }
 function chatInitUi() {
   if (typeof document === 'undefined') return;
   const tg = document.getElementById('chatToggle'); if (tg) tg.onclick = () => chatSetEnabled(!chatEnabled());
   const mu = document.getElementById('chatMutedN'); if (mu) mu.onclick = () => { chatMuted().clear(); chatSaveMuted(); chatApplyUi(); };
+  const bl = document.getElementById('chatBlockedN'); if (bl) bl.onclick = () => { chatBlocked().clear(); chatSaveBlocked(); chatApplyUi(); };
   chatApplyUi();
 }
 // v7.9.19 App Store: "⚑ Report a player" inside an online lobby used to open support.html in the SAME window in the app (WKWebView has no tabs),
@@ -80,7 +93,7 @@ function chatReportShow() {
   b = document.createElement('div'); b.id = 'reportBox'; b.setAttribute('role', 'dialog'); b.setAttribute('aria-label', 'Report a player');
   const card = document.createElement('div'); card.className = 'rbCard'; b.appendChild(card);
   const h = document.createElement('h2'); h.textContent = '⚑ Report a player'; card.appendChild(h);
-  const ul = document.createElement('ul'); for (const t of ['Mute: tap 🔇 next to their message (hidden on this device only).', 'Chat off: 💬 Chat on / 🔕 Chat off turns all lobby chat off.', 'Leave: you can leave the room any time and host your own with friends you invite.', 'Report abuse: Open report form (GitHub issue with the player name, the room code, the time and what was said). MBEP Productions LLC reads reports there.']) { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); } card.appendChild(ul);
+  const ul = document.createElement('ul'); for (const t of ['Mute: tap 🔇 next to their message (hidden on this device only).', 'Block: tap 🚫 Block next to their name in the player list. You will not see their chat, they are removed from a room you host and cannot join your rooms again, and you leave a room they host (saved on this device; Unblock all undoes it).', 'Chat off: 💬 Chat on / 🔕 Chat off turns all lobby chat off.', 'Leave: you can leave the room any time and host your own with friends you invite.', 'Report abuse: Open report form (GitHub issue with the player name, the room code, the time and what was said). MBEP Productions LLC reads reports there.']) { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); } card.appendChild(ul);
   const p = document.createElement('p'); p.className = 'dim'; p.textContent = 'Your lobby stays open while you report.'; card.appendChild(p);
   const row = document.createElement('div'); row.className = 'rbRow';
   const go = document.createElement('button'); go.type = 'button'; go.id = 'reportOpen'; go.className = 'big'; go.textContent = 'Open report form'; go.onclick = () => { const u = chatReportUrl(); if (window.IF_LINKS && typeof IF_LINKS.open === 'function') IF_LINKS.open(u); };
@@ -94,4 +107,4 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') window.add
     ev.preventDefault(); ev.stopPropagation(); chatReportShow();
   } catch (e) {}
 }, true);
-if (typeof module !== 'undefined' && module.exports) module.exports = { chatFilter, chatIsBad, chatNorm };
+if (typeof module !== 'undefined' && module.exports) module.exports = { chatFilter, chatIsBad, chatNorm, chatIsBlocked, chatBlock, chatBlocked, chatHidden, CHAT };

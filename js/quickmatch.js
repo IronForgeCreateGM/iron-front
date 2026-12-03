@@ -63,6 +63,7 @@ function qmRoles() { // (re-)elect the host whenever someone joins or leaves bef
   if (h === QM.me) { ONL.host = true; ONL.hostLock = null;
     ONL.handlers.hello = (d, pid) => { if (QM.state === 'started') { ONL.acts.kick({ reason: 'Match already started.' }, pid); return; }
       if (!QM.players[pid]) return; if (d.ver !== codeHash()) { ONL.acts.kick({ reason: 'Version mismatch — update the app.', code: 'version' }, pid); return; }
+      if (typeof onlIsBlocked === 'function' && (onlIsBlocked(d.name) || onlIsBlocked(QM.players[pid].alias))) { ONL.acts.kick({ reason: 'This match is not available. Try Quick Match again.', code: 'closed' }, pid); delete QM.players[pid]; qmRoles(); return; } // v7.9.33 blocked player
       QM.hello[pid] = { name: netSafeName(d.name, QM.players[pid].alias), fac: typeof d.fac === 'string' && Object.prototype.hasOwnProperty.call(FACTIONS, d.fac) ? d.fac : 'rand' }; qmBroadcast(); };
     ONL.handlers.chat = () => {};
     if (was && was !== h && QM.state === 'lobby') QM.endAt = Math.max(QM.endAt, Date.now() + 10000); // new host after the old one left: 10 s more for everyone to re-check in
@@ -82,7 +83,7 @@ function qmBots(n) { const k = Math.max(0, (n <= 4 ? 4 : 8) - n); return k ? k +
 function qmBroadcast() { if (QM.hostId !== QM.me || QM.state !== 'lobby') return; const n = qmIds().length; qmSend('qml', { s: qmLeft(), n }); qmShow(n); }
 function qmTick() {
   if (QM.state !== 'lobby') { if (QM.state !== 'search') clearInterval(QM.iv); return; }
-  if (QM.hostId !== QM.me) { qmShow(qmIds().length); return; }
+  if (QM.hostId !== QM.me) { const b = typeof onlIsBlocked === 'function' && qmIds().find(id => id !== QM.me && QM.players[id] && onlIsBlocked(QM.players[id].alias)); if (b) { qmCancel('🚫 A player you blocked (' + netEsc(QM.players[b].alias) + ') was in this match, so you left it. Try Quick Match again.'); return; } qmShow(qmIds().length); return; }
   const n = qmIds().length; if (n >= QM.MAX || qmLeft() <= 0) qmHostStart(); else qmBroadcast();
 }
 function qmPlan(humans) { // humans: [{id, name, fac}] (host first). <=4 players: 4-seat free-for-all on Classic; 5-8: 8-seat FFA on Volcano XL

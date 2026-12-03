@@ -219,6 +219,7 @@ function onlHost(keep) {
   ONL.handlers.hello = (d, pid) => {
     if (ONL.started) { if (d.ver === codeHash() && NET.rejoinReq(pid, netSafeName(d.name), typeof d.cid === 'string' ? d.cid.slice(0, 24) : null)) onlChatLine('* ' + netSafeName(d.name) + ' rejoined'); else ONL.acts.kick({ reason: 'Match already running (no free slot to rejoin).' }, pid); return; }
     if (d.ver !== codeHash()) { ONL.acts.kick({ reason: 'Version mismatch — the host has ' + NET_VERSION + ', you have ' + String(d.nv || 'an older version').slice(0, 24) + '. Both players: reload the page (iPhone home-screen app: close it fully and reopen), then join again.', code: 'version', hv: NET_VERSION }, pid); onlChatLine('* ' + netSafeName(d.name, 'A player') + ' tried to join with ' + String(d.nv || 'an older version').slice(0, 24) + ' (you have ' + NET_VERSION + ') — they need to reload'); return; }
+    if (onlIsBlocked(d.name)) { ONL.acts.kick({ reason: 'This room is not available.', code: 'closed' }, pid); return; } // v7.9.33: a player you blocked cannot join your rooms
     const cid = typeof d.cid === 'string' ? d.cid.slice(0, 24) : null; if (cid && Object.values(ONL.peers).some(p => p.cid === cid)) return; // v5.9.2: same player reached us over a second signalling strategy
     const taken = new Set(Object.values(ONL.peers).map(p => p.row)), rows = lobbyRead();
     let row = rows.findIndex((r, i) => r[0] === 'remote' && !taken.has(i));
@@ -255,11 +256,28 @@ function onlRenderPeers(st) {
   const ai = st.rows ? st.rows.map((r, i) => (r[0] === 'si' || r[0] === 'easy' || r[0] === 'normal') ? i : -1).filter(i => i >= 0) : [];
   const hostReady = st.hostReady != null ? !!st.hostReady : (ONL.host && ONL.ready);
   const hs = onlPeerStatus(hostReady, true, ONL.host);
-  let html = `<div class="onPeer"><span class="who">Slot ${hr + 1}: <b>${netEsc(netSafeName(st.hostName, 'Host'))}</b> · ${hs.tag}${ONL.host ? ' · you' : ''}</span><span class="st ${hs.cls}">${hs.st}</span></div>`;
-  html += Object.values(peers).map(p => { const me = !ONL.host && ONL.selfId && peers[ONL.selfId] === p; const s = onlPeerStatus(!!p.ready, false, me); return `<div class="onPeer"><span class="who">Slot ${(p.row | 0) + 1}: <b>${netEsc(netSafeName(p.name))}</b> · ${s.tag}${me ? ' · you' : ''}</span><span class="st ${s.cls}">${s.st}</span></div>`; }).join('');
+  const blk = n => `<button type="button" class="onBlock" data-n="${netEsc(n)}" title="Block ${netEsc(n)}: hide their chat${ONL.host ? ', remove them and keep them out of your rooms' : ''}">🚫 Block</button>`; // v7.9.33
+  let html = `<div class="onPeer"><span class="who">Slot ${hr + 1}: <b>${netEsc(netSafeName(st.hostName, 'Host'))}</b> · ${hs.tag}${ONL.host ? ' · you' : ''}</span>${ONL.host ? '' : blk(netSafeName(st.hostName, 'Host'))}<span class="st ${hs.cls}">${hs.st}</span></div>`;
+  html += Object.values(peers).map(p => { const me = !ONL.host && ONL.selfId && peers[ONL.selfId] === p; const s = onlPeerStatus(!!p.ready, false, me); return `<div class="onPeer"><span class="who">Slot ${(p.row | 0) + 1}: <b>${netEsc(netSafeName(p.name))}</b> · ${s.tag}${me ? ' · you' : ''}</span>${me ? '' : blk(netSafeName(p.name))}<span class="st ${s.cls}">${s.st}</span></div>`; }).join('');
   html += open.map(i => `<div class="onPeer"><span class="who dim">Slot ${i + 1}: open for a friend</span><span class="st open">Waiting</span></div>`).join('');
   html += ai.map(i => { const typ = st.rows[i][0]; const nm = typ === 'easy' ? 'Easy AI' : typ === 'normal' ? 'Medium AI' : 'Hard AI'; return `<div class="onPeer"><span class="who dim">Slot ${i + 1}: ${nm}</span><span class="st ai">AI</span></div>`; }).join('');
   e.innerHTML = html;
+  e.querySelectorAll('.onBlock').forEach(b => { b.onclick = ev => { ev.stopPropagation(); onlBlockPlayer(b.dataset.n); }; });
+}
+// v7.9.33 App Store guideline 1.2: block a player (saved on this device by name; js/chatsafe.js keeps the list). Host: the player is removed
+// from the room and refused if they try to join again. Guest blocking the host: you leave the room. Their chat lines are hidden either way.
+function onlIsBlocked(name) { return typeof chatIsBlocked === 'function' && chatIsBlocked(netSafeName(name)); }
+function onlBlockPlayer(name) {
+  name = netSafeName(name, ''); if (!name || typeof chatBlock !== 'function' || ONL.started) return false;
+  chatBlock(name, true);
+  if (ONL.host) {
+    let n = 0; for (const pid of Object.keys(ONL.peers)) if (onlIsBlocked(ONL.peers[pid].name)) { try { ONL.acts.kick({ reason: 'The host removed you from this room.', code: 'closed' }, pid); } catch (e) {} delete ONL.peers[pid]; n++; }
+    onlChatLine(`* You blocked ${name}${n ? ' and removed them from the room' : ''}. They cannot join your rooms (Unblock all undoes it).`); onlBroadcastLobby(); return true;
+  }
+  if (!ONL.room) return true;
+  onlLeaveRoom(); onlShowPanel(false); document.querySelectorAll('#lobby select').forEach(s => s.disabled = false); onlHostStartVisible(false);
+  onlStatus(`🚫 You blocked <b>${netEsc(name)}</b> and left the room. You will not see their chat, and rooms they host are left automatically. <span class="dim">Unblock all (in the chat tools) undoes it.</span>`);
+  return true;
 }
 function onlStartHost() {
   // v7.9.7: if someone has not pressed I'm Ready, the host can still start after confirming
@@ -295,12 +313,12 @@ function onlJoin(code) {
     if (rs && !relayUp) onlError(`Can't reach any matchmaking or relay server for room <b>${code}</b>. Your network or an ad-blocker/firewall is blocking WebSocket servers. Turn off VPN / ad-blocker for this site or try mobile data, then press Retry.`);
     else if (sig) onlError(`Found the host of room <b>${code}</b> but could not connect (direct connection blocked and the relay got no answer). Make sure the host is still on the lobby screen with this room open and that you both have the same version (both reload), then press Retry.`);
     else onlError(`Can't find the host of room <b>${code}</b>. Check: 1) the code is right and the host still has the lobby open (if they closed it, they need to host again and send the new code); 2) you both have the same version — both reload the page / reopen the home-screen app. Then press Retry.`); }, 1000);
-  ONL.handlers.lobby = (st, pid) => { if (ONL.kicked || !onlValidLobby(st)) return; ONL.hostId = pid; clearTimeout(ONL.reachT); clearInterval(ONL.reachI); lobbySet(st.rows); document.querySelectorAll('#lobby select').forEach(s => s.disabled = true); onlShowCode(code); onlRenderPeers(st);
+  ONL.handlers.lobby = (st, pid) => { if (ONL.kicked || !onlValidLobby(st)) return; if (!ONL.started && onlIsBlocked(st.hostName)) { onlBlockPlayer(st.hostName); return; } ONL.hostId = pid; clearTimeout(ONL.reachT); clearInterval(ONL.reachI); lobbySet(st.rows); document.querySelectorAll('#lobby select').forEach(s => s.disabled = true); onlShowCode(code); onlRenderPeers(st);
     const mine = st.peers[ONL.selfId]; const rb = document.getElementById('readyBtn'); if (rb) rb.style.display = '';
     if (mine && ONL.ready && !mine.ready && ONL.acts.ready) ONL.acts.ready({ r: true }); // resend if the host missed our Ready
     onlStatus(`Joined <b>${code}</b> — host <b>${netEsc(netSafeName(st.hostName, 'Host'))}</b>. ${mine ? `You are slot ${(mine.row | 0) + 1}. Pick your faction, then press I'm Ready.` : 'Waiting for a slot…'} ${ONL.strategy ? `<span class="dim">(${ONL.strategy === 'relay' ? 'connected via relay server — a direct connection was blocked' : 'direct connection'})</span>` : ''}`); };
   ONL.handlers.kick = d => { clearInterval(ONL.reachI); if (d.code === 'full' && !ONL.started && (ONL.fullTries = (ONL.fullTries || 0) + 1) <= 3) { onlStatus('The host\'s lobby still shows your old connection — retrying in a few seconds…'); clearTimeout(ONL.fullT); ONL.fullT = setTimeout(() => onlRetry(), 5000); return; } // v7.9.8: refresh mid-lobby
-    ONL.kicked = d; onlError(netEsc(String(d.reason || 'The host refused the connection.').slice(0, 400)), d.code !== 'version'); };
+    ONL.kicked = d; onlError(netEsc(String(d.reason || 'The host refused the connection.').slice(0, 400)), d.code !== 'version' && d.code !== 'closed'); };
   ONL.handlers.chat = d => { const m = String(d.m == null ? '' : d.m).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 140); if (m) { const n = netSafeName(d.n, '?'); onlChatLine(n + ': ' + m, n); } };
   ONL.handlers.sync = (d, pid) => { if (ONL.started || !d.full || !netValidSync(d) || !onlValidStart(d.opts)) return; ONL.started = true; ONL.hostId = ONL.hostLock = pid; const o = d.opts;
     onlBegin({ seed: o.seed, slots: o.slots, me: d.me, humans: d.humans, peerTeam: d.peerTeam, host: false, hostPeer: pid, map: o.map, cmap: o.cmap, peace: o.peace, fog: o.fog !== false }); NET._applySync(d); };
