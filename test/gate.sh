@@ -1,6 +1,6 @@
 #!/bin/bash
 # Nightly release gate (v7.9.33): det73/det74/spawn-det vs a base worktree (usually the live main), node suite, browser suite
-# (incl. render-stability-test since Dec 2 and block-test since v7.9.33) and check:www. A node or browser test that fails
+# (incl. render-stability-test since Dec 2, block-test since v7.9.33, resume-test since v7.9.34) and check:www. A node or browser test that fails
 # under the parallel load is rerun ALONE once at the end (known timing flakes: mobile-play "card tap -> ready", ipad-portrait,
 # contrast fade, lobby-ready "no room code");
 # a test that also fails alone is a real failure.
@@ -14,7 +14,7 @@ mkdir -p "$G/det" "$G/node" "$G/br"; cd "$d"
 HB=; if [ -n "$HBF" ]; then ( while sleep 240; do date > "$HBF"; done ) & HB=$!; fi
 S=$G/sum.txt; echo "GATE start $(date) sha=$(git rev-parse --short HEAD) base=$(git -C "$base" rev-parse --short HEAD)" > $S
 NODE_T="units-test appstore-meta-test appstore-shots-meta-test chatsafe-test namesafe-test net-test netsec-test lobby-ready-test replay-test"
-BR_T="render-stability block teamshape contrast motion gpuloss appfeel appweb howto setup-layout hud-short ipad-portrait report-lobby extlinks privacy chatsafe-browser mobile-play mobile replay ui7 flags fogkeys mapgate unlock apppause v7914-mobile-perf"
+BR_T="render-stability resume block teamshape contrast motion gpuloss appfeel appweb howto setup-layout hud-short ipad-portrait report-lobby extlinks privacy chatsafe-browser mobile-play mobile replay ui7 flags fogkeys mapgate unlock apppause v7914-mobile-perf"
 PIDS=()
 for x in base wt; do ( src=$([ $x = base ] && echo "$base" || echo "$d")
   for k in det73-test det74-test spawn-det; do timeout 1200 node "$d/test/$k.js" "$src" > "$G/det/$k-$x.log" 2>&1; echo "$k-$x exit=$?" >> $S; done ) & PIDS+=($!); done

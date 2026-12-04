@@ -102,6 +102,7 @@ const NET = {
   now() { return typeof performance !== 'undefined' ? performance.now() : Date.now(); },
   issue(c) {
     if (typeof G !== 'undefined' && G.spectate && !G.replay) return false; // spectating a bot team: never command its units
+    if (typeof G !== 'undefined' && G.catchup) return false; // v7.9.34: no orders while a resumed match is catching up
     if (!this.online) return execCmd(ME, c);
     this.pending.push(c); return true;
   },

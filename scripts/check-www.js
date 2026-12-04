@@ -43,6 +43,7 @@ if (!/src="js\/appfeel\.js/.test(html) || !fs.existsSync(path.join(www, 'js/appf
 if (!/src="js\/motion\.js/.test(html) || !fs.existsSync(path.join(www, 'js/motion.js')) || !html.includes('id="setMotion"')) errs.push('index.html must load js/motion.js and offer Settings > Reduce motion (v7.9.30 accessibility)');
 if (!/src="js\/teamshape\.js/.test(html) || !fs.existsSync(path.join(www, 'js/teamshape.js')) || !html.includes('id="setTShape"')) errs.push('index.html must load js/teamshape.js and offer Settings > Team shapes (v7.9.32 accessibility: Differentiate Without Color Alone)');
 if (!/src="js\/bgtick\.js/.test(html) || !fs.existsSync(path.join(www, 'js/bgtick.js'))) errs.push('index.html must load js/bgtick.js before main.js/relay.js (hidden-tab timers, v7.9.20)');
+if (!/src="js\/main\.js[^"]*"><\/script>\s*<script src="js\/resume\.js/.test(html) || !fs.existsSync(path.join(www, 'js/resume.js')) || !html.includes('id="resumeMatchBtn"')) errs.push('index.html must load js/resume.js right after main.js and have the home Resume match button (v7.9.34: resume a match iOS closed in the background)');
 warn.forEach(w => console.log('NOTE ' + w));
 console.log(`www/: ${n} files, ${(bytes / 1048576).toFixed(1)} MB, ${refs.length} references checked, version ${pkg}`);
 console.log(errs.length ? 'CHECK-WWW FAIL\n' + errs.join('\n') : 'CHECK-WWW OK'); process.exit(errs.length ? 1 : 0);

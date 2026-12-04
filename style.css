@@ -428,3 +428,11 @@ body.mobile.mplay #mPlace{bottom:calc(max(4px,env(safe-area-inset-bottom)) + 272
 /* v7.9.33 block a player (online lobby) */
 .onPeer .onBlock{font-size:12px;padding:4px 8px;margin:0 6px 0 auto;min-height:30px;background:#3a1d1d;color:#ffe0e0;border:1px solid #b55;border-radius:4px;cursor:pointer;flex:none}
 body.mobile #onPeers .onPeer .onBlock{min-height:44px;font-size:14px;padding:6px 10px}
+/* v7.9.34 Resume an interrupted match: home button + catch-up panel */
+#homeBtns .big.resume{background:linear-gradient(#4a3590,#3b2a78);border-color:#9d88e6;color:#fff}
+#resumePanel{z-index:60;align-items:center;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#resumePanel .panel{text-align:center;min-width:260px}
+#resumePanel .rsBar{height:12px;border:1px solid #6f8fb8;border-radius:6px;background:#0b1420;overflow:hidden;margin:14px 0 8px}
+#resumeFill{height:100%;width:0;background:linear-gradient(90deg,#3d7bd6,#5fb0ff)}
+#resumePct{color:#dce8f5;font-variant-numeric:tabular-nums}
+#resumePanel button{min-height:44px;min-width:120px}

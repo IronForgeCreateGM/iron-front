@@ -1,7 +1,7 @@
 # Iron Front — App Store readiness checklist (iPhone + iPad + Mac, one universal app)
 
 Kept by the nightly runs. Ranked: top of "Left" = next thing to do. Seller: **MBEP Productions LLC** (being formed).
-Last updated: v7.9.33, Thu Dec 3, 2026. Full how-to: APP-STORE.md (has uncommitted IAP edits — leave them).
+Last updated: v7.9.34, Fri Dec 4, 2026. Full how-to: APP-STORE.md (has uncommitted IAP edits — leave them).
 
 ## Done
 - [x] Game runs fully offline (three.js vendored, no CDN); `npm run check:www` checks the app bundle is self-contained (v7.7.2).
@@ -164,6 +164,19 @@ Last updated: v7.9.33, Thu Dec 3, 2026. Full how-to: APP-STORE.md (has uncommitt
       explain it; `test/appstore-meta-test.js` refuses a build without it. `test/block-test.js` (19 checks, two tabs, local transport).
       Also: the release gate is now in the repo, `test/gate.sh <base> <out> [heartbeat]` (det vs base, node + browser suites incl.
       render-stability and block, check:www; a browser test that fails under load is rerun alone once).
+- [x] **v7.9.34:** Resume an interrupted match (stability: iOS/iPadOS end a backgrounded app, or the web view's content process, under
+      memory pressure; the App Store app then starts fresh and the match was gone). New `js/resume.js` (`IF_RESUME`): every offline match
+      with a human player (vs bots, Endless solo, custom maps) is marked "in progress" on the device (`localStorage.ifResume`, nothing sent);
+      the "last game" replay was already kept every 60 s and the moment the app goes to the background. On the next launch the home screen
+      shows **⏯ Resume match · map · m:ss**; it re-runs the saved orders from the same seed with the replay's rule/AI flags (deterministic
+      sim) in 40 ms slices behind a "Restoring your match…" panel (progress, Cancel keeps the offer), checks every saved state hash, then
+      shows the match on the pause screen ("Match restored at m:ss — tap Resume"). The resumed match keeps recording into the same
+      last-game file (original start date, all orders), so it can be resumed again or watched. Cleared on victory/defeat/surrender and
+      Quit / Play again; online, watch and replay games are never offered; watching the last replay keeps the offer; `?resume=0` hides it.
+      No sim/AI/unit change (the sim is untouched; offline orders are refused only while catching up). Catch-up speed on this box: 2:30 of
+      1v1 vs Hard ~1.1 s; late 8-player 224 games are much slower (sim cost), the panel shows progress. `test/resume-test.js` (42 checks:
+      web desktop classic vs Hard, iPhone-size App Store app on Delta of Kings, Mac-size app Endless; exact tick + stateHash after resume),
+      in `test/gate.sh`; `check:www` checks it is loaded; App Review notes mention it.
 
 ## Left (unblocked — nightly can do these, in order)
 1. ~~**iPad/Mac layout pass**~~ DONE v7.9.17/18/21/22 (iPad portrait match HUD v7.9.22). iPad touch HUD, menus, online lobby and Settings were checked at 1/1, 1/2, 1/3 and Stage Manager sizes.
@@ -179,8 +192,9 @@ Last updated: v7.9.33, Thu Dec 3, 2026. Full how-to: APP-STORE.md (has uncommitt
 11. ~~Reduce Motion + Accessibility Nutrition Labels answers~~ DONE v7.9.30 (found on the Nov 29 re-check). ~~Sufficient Contrast audit of HUD/menu text~~ DONE v7.9.31 (label now Yes). ~~Colour-blind-friendly team marker~~ DONE v7.9.32 (team shapes; label now Yes). ~~Make ipad-portrait-test wait up to 5 s for the ✓~~ DONE Dec 2 (tests only).
 12. ~~Render stability smoke on iPhone / iPad / Mac~~ DONE Dec 2; in the gate (`test/gate.sh`) since v7.9.33 (tests only, no version bump): `test/render-stability-test.js`. The game loop catches render errors ("[v7.0.3 recovered] render: …") so they never become page errors; that is how the v7.9.32 overlay bug ("q is not defined" whenever a moving unit was selected, fixed in 46dcd1f before going live) got past most tests. The new test drives selection, move/attack-move paths, waypoints, rally line, health bars always, construction bar, zoom out/in, 20 s of sim and the end screen, with team shapes on and off, at iPhone landscape, iPad landscape + portrait and a Mac window, and fails on any recovered error (it fails on 82c7294 and passes on 46dcd1f). Add it to every gate.
 13. ~~Block a player (guideline 1.2)~~ DONE v7.9.33 (found on the Dec 3 re-check: mute only hid chat, a blocked player could still join your rooms).
+14. ~~Resume a match the system closed in the background~~ DONE v7.9.34 (found on the Dec 4 re-check: iOS ends backgrounded games under memory pressure and the match was lost; first device build: background the app, open a few big apps, come back and resume).
 
-All unblocked readiness items are done (item 2 parked on purpose; re-checked Dec 3 and found + did item 13). Known test flake: mobile-play-test "card tap -> ready" can fail under heavy gate load (live 08a73d4 too); passes alone. Accessibility labels now Yes: Dark Interface, Differentiate Without Color Alone, Sufficient Contrast, Reduced Motion; still honestly No: VoiceOver, Voice Control, Larger Text (bigger jobs, not planned). Also re-checked Nov 28: offline play, iPhone 224 maps, hidden-tab host, onboarding/settings were already done; the ipad-portrait "768x1024 placing: ✓ not visible" failure is a test timing flake (the ✓ is shown on the next drawn frame, which under gate load can take >600 ms), not a game bug. Next nightly: re-check for any new unblocked App Store item; otherwise the older queue (4c HARD AI math, 5a infantry remodel, 5b map polish, 6 lighter AI testing, 7 ai71 flaky tests).
+All unblocked readiness items are done (item 2 parked on purpose; re-checked Dec 3 and found + did item 13; Dec 4 found + did item 14). Known test flake: mobile-play-test "card tap -> ready" can fail under heavy gate load (live 08a73d4 too); passes alone. Accessibility labels now Yes: Dark Interface, Differentiate Without Color Alone, Sufficient Contrast, Reduced Motion; still honestly No: VoiceOver, Voice Control, Larger Text (bigger jobs, not planned). Also re-checked Nov 28: offline play, iPhone 224 maps, hidden-tab host, onboarding/settings were already done; the ipad-portrait "768x1024 placing: ✓ not visible" failure is a test timing flake (the ✓ is shown on the next drawn frame, which under gate load can take >600 ms), not a game bug. Next nightly: re-check for any new unblocked App Store item; otherwise the older queue (4c HARD AI math, 5a infantry remodel, 5b map polish, 6 lighter AI testing, 7 ai71 flaky tests).
 
 ## Blocked on the LLC / Apple Developer account (Nicholas)
 - Apple Developer Program as an **Organization** (MBEP Productions LLC, D-U-N-S number, $99/yr).
@@ -201,3 +215,4 @@ All unblocked readiness items are done (item 2 parked on purpose; re-checked Dec
 - A support/report email for MBEP Productions LLC (player reports currently go to GitHub issues; Apple prefers a direct contact, and a
   GitHub issue needs a GitHub account; once the email exists add it to support.html#report and the in-lobby report panel).
 - On the first device build: block a friend in a private room from a second iPhone and check they are removed and refused (v7.9.33).
+- On the first device build: start a long match on a big map, background the app, open several heavy apps until iOS closes it, reopen and ⏯ Resume match; note how long the catch-up takes on an older iPhone (v7.9.34).

@@ -167,6 +167,8 @@ Display → Reduce motion on the Mac) and check the title screen stands still an
 > Lobby chat (private rooms only) is off by default; players turn it on with 💬. Offensive words are masked, 🔇 mutes a player,
 > 🚫 Block (next to a player's name in the lobby) hides their chat, removes them from a room you host and keeps them out of your
 > rooms (a guest who blocks the host leaves; Quick Match never starts with a blocked player), and ⚑ Report a player opens a report form.
+> If the app is closed during an offline match (or the system ends it in the background), the home screen offers ⏯ Resume match,
+> which restores the match where it stopped and waits on the pause screen.
 
 ## Screenshots
 <!-- v7.9.15 -->

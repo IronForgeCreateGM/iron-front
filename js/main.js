@@ -115,10 +115,16 @@ function startGame(diff, opts) {
   G.vis = G.visT[ME]; G.seen = G.seenT[ME];
   G.players.forEach((P, i) => P.name = (G.opts.slots[i] || {}).name || (P.ai ? DIFF_NAME(P.diff) : 'You'));
   if (opts.replay) { G.replay = { cmds: opts.replay.cmds || [], hash: opts.replay.hash || [], i: 0, checked: 0, bad: 0 }; G.spectate = true; G.watch = true; G.opts.fog = false; document.body.classList.add('watching'); RPL.on = false; RPL.data = null; G.players.forEach((P, i) => { const rn = (opts.replay.slots[i] || {}).name; P.name = rn ? (typeof netSafeName === 'function' ? netSafeName(rn, P.name) : rn) : P.name; }); }
+  else if (opts.resume && typeof IF_RESUME !== 'undefined') IF_RESUME.begin(opts.resume); // v7.9.34: re-run the saved match to where it stopped (recording on, last replay kept until caught up)
   else { recStart(); keepLastReplay(); }
+  if (!opts.replay && typeof IF_RESUME !== 'undefined') IF_RESUME.mark(opts);
   if (opts.online) NET.begin(opts.online.tr, opts.online);
   if (G.players[ME].ai && !opts.demo) { DIR.auto = !!QS.get('auto'); G.spectate = true; G.watch = true; document.body.classList.add('watching'); }
   { const ff = +QS.get('ff') || 0, fft = +QS.get('fft') || ff * 30; for (let i = 0; i < fft && !G.over; i++) { stepGame(); if (G.watch) director(DT); G.events.length = 0; } }
+  if (G.catchup) { IF_RESUME.run(() => startGame2(opts)); return; } // v7.9.34: catch up in small slices (progress panel), then draw
+  startGame2(opts);
+}
+function startGame2(opts) {
   r3Init(document.getElementById('view'));
   uiSetup();
   const hq = G.ents.find(e => e.team === ME && (e.t === 'hq' || e.t === 'cc')) || { x: G.starts[G.players[ME].start][0], y: G.starts[G.players[ME].start][1] }; R3.cam.td = R3.cam.d = 26; jumpTo(hq.x + 3, hq.y + 2, true);
@@ -169,6 +175,7 @@ function frameBody(t, once) {
     document.getElementById('endTitle').textContent = G.end && !G.watch ? `GAME OVER — WAVE ${G.end.wave}` : G.watch ? watchWinTitle() + ` · ${(G.time / 60).toFixed(1)} min` : G.over === 'victory' ? 'VICTORY' : 'DEFEAT';
     document.getElementById('endTitle').className = G.over + (G.end && !G.watch ? ' endl' : '');
     try { const rs = replayFile(); if (rs) localStorage.setItem('ifLastReplay', rs); } catch (e) {}
+    if (typeof IF_RESUME !== 'undefined') IF_RESUME.clear(); // v7.9.34: a finished match is not offered again
     endlessEndScreen();
     document.getElementById('endStats').innerHTML = endStatsHTML(); drawEndGraph(); sfx(G.over === 'victory' ? 'ready' : 'alert'); wlRelease(); }
 }
@@ -190,7 +197,7 @@ function simSanitize() {
 }
 // v5.2 replays: save (download a small .json) / load (file picker on the menu)
 // v7.6: exactly one 'last game' replay is kept on this device: replaced the moment a new game starts, refreshed every 30 s, at the end, on quit / Play again and when the page closes
-function keepLastReplay() { try { if (typeof RPL !== 'undefined' && RPL.on && RPL.data) { const s = replayFile(); if (s) localStorage.setItem('ifLastReplay', s); } } catch (e) {} }
+function keepLastReplay() { try { if (typeof RPL !== 'undefined' && RPL.on && RPL.data && !(typeof G !== 'undefined' && G.catchup)) { const s = replayFile(); if (s) localStorage.setItem('ifLastReplay', s); } } catch (e) {} }
 // v7.9.24 App Store app: a WKWebView ignores <a download>, so in the app a replay file goes to the iOS/macOS share sheet
 // (Save to Files, AirDrop, Mail...) when Web Share with files is available; it is always kept on the device as the last replay too.
 function replayInApp() { return typeof IF_LINKS !== 'undefined' && !!IF_LINKS.isApp && IF_LINKS.isApp(); }
@@ -238,7 +245,7 @@ window.addEventListener('DOMContentLoaded', () => {
   { const rb = document.getElementById('unlockRestoreSetBtn'); if (rb) rb.onclick = () => { if (typeof unlockRestore === 'function') unlockRestore(false); }; }
   document.getElementById('surrBtn').onclick = () => { if (!started || G.over) return; if (confirm('Surrender this match?')) { NET.issue({ c: 'surrender' }); document.getElementById('pause').style.display = 'none'; paused = false; } };
   document.getElementById('resumeBtn').onclick = () => togglePause();
-  document.querySelectorAll('.quitBtn').forEach(b => b.onclick = () => { keepLastReplay(); wlRelease(); location.href = location.pathname; });
+  document.querySelectorAll('.quitBtn').forEach(b => b.onclick = () => { keepLastReplay(); if (typeof IF_RESUME !== 'undefined') IF_RESUME.clear(); wlRelease(); location.href = location.pathname; });
   if (QS.get('v34')) { startGame('easy', { seed: 4242 }); G.opts.fog = false; G.spectate = true; G.players[0].fac = 'fra'; G.players[1].fac = 'rus'; G.players[1].ai = false;
     for (const [t, x, y] of [['power', 4, 12], ['barracks', 11, 3], ['refinery', 11, 12], ['factory', 15, 6], ['tech', 3, 15]]) addB(t, 0, x, y, true).born = -10;
     const v = G.vents[0]; addB('extractor', 0, v[0], v[1], true).born = -10; addB('gcannon', 0, 16, 14, true).born = -10; const tu = addB('turret', 0, 19, 12, true); tu.born = -10; tu.lvl = 3;
