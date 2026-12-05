@@ -11,6 +11,10 @@ const KEY = process.env.MB_KEY || (fs.existsSync('/workspace/.mapbuilder-key') ?
   const vis = () => pg.evaluate(() => { const b = document.getElementById('mapBuilderBtn'); return !!b && b.style.display !== 'none'; });
   await pg.goto(URL0 + '?q=low&editor=1'); await pg.waitForTimeout(1500);
   ok(!(await vis()) && !(await pg.$('#mbEd')), 'locked by default: no Map Builder button, ?editor=1 does nothing');
+  { // audit fix 3/8 (v7.9.37): the localStorage bypass is closed: writing the public constants from js/editor.js (old MB_HASH, new MB_TOKEN_HASH) does not unlock
+    const OLD = '4cd57f6b22e93bd4bbda1ae152633ed35122b2986b8b5b335db7e9a9331d3648';
+    for (const v of [OLD, await pg.evaluate(() => MB_TOKEN_HASH)]) { await pg.evaluate(v => localStorage.setItem('ironfront.mb', v), v); await pg.goto(URL0 + '?q=low'); await pg.waitForTimeout(1200);
+      ok(!(await vis()) && !(await pg.evaluate(() => mbUnlocked())), 'a hand-written public constant in localStorage does not unlock (' + v.slice(0, 8) + '…)'); } }
   await pg.goto(URL0 + '?q=low&key=wrong-key'); await pg.waitForTimeout(1200); ok(!(await vis()), 'a wrong key does not unlock');
   await pg.goto(URL0 + '?q=low&key=' + encodeURIComponent(KEY)); await pg.waitForTimeout(1500);
   ok(await vis(), 'the right key unlocks the button'); ok(!(await pg.evaluate(() => location.search.includes('key='))), 'key is stripped from the address bar');

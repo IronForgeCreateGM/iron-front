@@ -203,7 +203,9 @@ Do not change gameplay or AI. Report the findings in the morning note.
 - Done (commits a08a358, 4746059, c899b27, 5c6bd16, c7aca05): the editor (js/editor.js), custom maps in the sim/render/lobby/replays/online start,
   teams A-H per lobby slot on all maps, and the custom-only refinery dock rule. Tests: test/mapbuilder-test.js and test/custom-map-test.js.
 - PRIVATE: the editor and "My maps" are hidden unless unlocked. Unlock with https://<site>/?key=<contents of /workspace/.mapbuilder-key> (chmod 600, never commit it);
-  relock with ?key=lock. Only the SHA-256 hash is in code (MB_HASH). The unlock is client-side only, so someone reading the source could bypass it.
+  relock with ?key=lock. Since v7.9.37 (audit fix 3/8) a correct key stores a key-derived device token and only SHA-256(token) is in code (MB_TOKEN_HASH),
+  so copying a constant from the source into localStorage no longer unlocks (old unlocks need the key link once more). Still client-side (someone editing
+  the JS in their own browser can show the UI), but the App Store bundle has no builder at all (scripts/build-www.js strips it; check-www enforces it).
 - Known gaps: online play on custom maps is wired but untested in a real 2-device game. No "cramped base" warning. lobbySelfTest has no custom coverage.
   Version strings are still 7.6.10 (the zip is marked 7.7.0-dev). reach-test's joiner check is failing environmentally (it fails on the base too); update its regex.
 - The midnight run moves to the stuck-army work (see the notes below) and polishes map builder leftovers when there is time. Nicholas OKs any push.

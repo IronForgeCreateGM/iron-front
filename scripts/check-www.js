@@ -44,6 +44,10 @@ if (!/src="js\/motion\.js/.test(html) || !fs.existsSync(path.join(www, 'js/motio
 if (!/src="js\/teamshape\.js/.test(html) || !fs.existsSync(path.join(www, 'js/teamshape.js')) || !html.includes('id="setTShape"')) errs.push('index.html must load js/teamshape.js and offer Settings > Team shapes (v7.9.32 accessibility: Differentiate Without Color Alone)');
 if (!/src="js\/bgtick\.js/.test(html) || !fs.existsSync(path.join(www, 'js/bgtick.js'))) errs.push('index.html must load js/bgtick.js before main.js/relay.js (hidden-tab timers, v7.9.20)');
 if (!/src="js\/main\.js[^"]*"><\/script>\s*<script src="js\/resume\.js/.test(html) || !fs.existsSync(path.join(www, 'js/resume.js')) || !html.includes('id="resumeMatchBtn"')) errs.push('index.html must load js/resume.js right after main.js and have the home Resume match button (v7.9.34: resume a match iOS closed in the background)');
+{ const ed = fs.existsSync(path.join(www, 'js/editor.js')) ? fs.readFileSync(path.join(www, 'js/editor.js'), 'utf8') : ''; // audit fix 3/8 (v7.9.37): no Map Builder in the app
+  if (html.includes('mapBuilderBtn')) errs.push('App Store bundle: index.html still has the Map Builder button (mapBuilderBtn)');
+  for (const needle of ['MB_HASH', 'MB_TOKEN_HASH', 'mbSha', 'MBE', 'mbNewDlg', '@mb-editor-begin', 'crypto.subtle']) if (ed.includes(needle)) errs.push('App Store bundle: js/editor.js still has the Map Builder (' + needle + ')');
+  if (!/function mbUnlocked\(\) \{ return false; \}/.test(ed) || !/function cmGet\(/.test(ed)) errs.push('App Store bundle: js/editor.js must keep cmGet and a locked mbUnlocked()'); }
 warn.forEach(w => console.log('NOTE ' + w));
 console.log(`www/: ${n} files, ${(bytes / 1048576).toFixed(1)} MB, ${refs.length} references checked, version ${pkg}`);
 console.log(errs.length ? 'CHECK-WWW FAIL\n' + errs.join('\n') : 'CHECK-WWW OK'); process.exit(errs.length ? 1 : 0);

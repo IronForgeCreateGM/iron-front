@@ -1,17 +1,29 @@
 'use strict';
-// ===== v7.7 Map Builder (private: hidden until this device is unlocked with ?key=...; only the SHA-256 of the key is in the code) =====
+// ===== v7.7 Map Builder (private: hidden until this device is unlocked with ?key=...) =====
 // Custom maps are stored in this browser (localStorage 'ironfront.maps') and travel inside game opts (opts.cmap), so replays + online peers get the map.
 // Format + generator: see genUserMap in sim.js. Nothing here touches built-in maps.
-const MB_HASH = '4cd57f6b22e93bd4bbda1ae152633ed35122b2986b8b5b335db7e9a9331d3648', MB_LS = 'ironfront.mb', CM_LS = 'ironfront.maps';
-let CM_SEL = null; // the custom map picked in the lobby (null = a built-in map)
-function mbUnlocked() { try { return localStorage.getItem(MB_LS) === MB_HASH; } catch (e) { return false; } }
+// audit fix 3/8 (v7.9.37): the old gate kept the PUBLIC SHA-256 of the key in localStorage, so writing that constant by hand unlocked the builder.
+// Now a correct ?key= stores a device token (SHA-256 of a domain-tagged key) and only SHA-256(token) is in the code: the stored value can no longer
+// be copied from the source, it needs the key. Old unlocks (the public hash) no longer count; re-open the private ?key= link once.
+// The App Store bundle (scripts/build-www.js) replaces this gate with "always locked" and strips the editor UI and the Map Builder button.
+// @mb-gate-begin
+const MB_TOKEN_HASH = 'df7c130ddb594922156a744723355a015572d6d49f97c16c84bba9c19702ed1f', MB_LS = 'ironfront.mb', CM_LS = 'ironfront.maps';
+let MB_OK = false;
+async function mbSha(s) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+function mbUnlocked() { return MB_OK; }
 async function mbCheckKey() {
-  const q = new URLSearchParams(location.search), k = q.get('key'); if (k == null) return;
-  try { if (k === 'lock') localStorage.removeItem(MB_LS);
-    else if (crypto && crypto.subtle) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(k.trim())), h = [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); if (h === MB_HASH) localStorage.setItem(MB_LS, MB_HASH); }
-  } catch (e) {}
+  const q = new URLSearchParams(location.search), k = q.get('key');
+  try {
+    if (k === 'lock') localStorage.removeItem(MB_LS);
+    else if (k != null && crypto && crypto.subtle) { const t = await mbSha('ironfront-mb-v2|' + k.trim()); if (await mbSha(t) === MB_TOKEN_HASH) localStorage.setItem(MB_LS, t); }
+    const st = localStorage.getItem(MB_LS); MB_OK = !!(st && crypto && crypto.subtle && await mbSha(st) === MB_TOKEN_HASH);
+    if (st && !MB_OK) localStorage.removeItem(MB_LS); // e.g. the pre-v7.9.37 value (the public hash)
+  } catch (e) { MB_OK = false; }
+  if (k == null) return;
   q.delete('key'); try { history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } catch (e) {} // keep the key out of the address bar / history
 }
+// @mb-gate-end
+let CM_SEL = null; // the custom map picked in the lobby (null = a built-in map)
 // ---- saved maps ----
 function cmAll() { if (!mbUnlocked()) return {}; try { return JSON.parse(localStorage.getItem(CM_LS) || '{}') || {}; } catch (e) { return {}; } }
 function cmGet(id) { const m = (typeof CM_BUILTIN !== 'undefined' && CM_BUILTIN[id]) || cmAll()[id]; return m && cmValid(m) ? m : null; }
@@ -31,6 +43,7 @@ function cmRefreshSel(pick) { // list saved maps in the skirmish map picker (unl
 function mbApply() { const on = mbUnlocked(), b = document.getElementById('mapBuilderBtn'); if (b) b.style.display = on ? '' : 'none'; cmRefreshSel(); if (!on) CM_SEL = null; }
 (async () => { await mbCheckKey(); mbApply(); const b = document.getElementById('mapBuilderBtn'); if (b) b.onclick = () => { if (mbUnlocked()) mbOpen(); }; if (typeof QS !== 'undefined' && QS.get('editor') && mbUnlocked()) mbOpen(); })(); // editor.js loads at the end of <body>, so the menu DOM exists
 
+// @mb-editor-begin (everything below is the editor UI; the App Store bundle drops it)
 // ---- editor ----
 const MB_TER = [['Ground', 0, '#5a8a48'], ['Rock / cliff', 1, '#6e6a64'], ['Water', 2, '#1c5a86'], ['Lava (walkable)', 3, '#e05a1e'], ['Lava pool (blocked)', 4, '#a8280c'], ['Ice', 5, '#a8d4ea'], ['Forest', 6, '#2f5a26']];
 const MB_ORE = [['Sparse ore', 1, '#b8a050'], ['Normal ore', 2, '#e6be3c'], ['Rich ore (gold)', 3, '#ffd820'], ['Very rich ore', 4, '#fff07a'], ['Remove ore', 0, '#555']];
