@@ -792,3 +792,9 @@ Pushed commit 7c3dc39 to main (fast-forward from 6bec943, no force-push). Live p
 - **Checklist left:** item 2 parked on purpose; everything else unblocked is done; blocked on MBEP Productions LLC / Apple developer account: enrollment, App Store Connect record, IAP product, device build. Next: the audit fix queue (Audit fix 1/8 privacy wording).
 - **Files:** screenshots /workspace/n1205/v7934-live-iphone.png, /workspace/n1205/v7934-live-desktop.png (local: v7934-local-*.png); play zip /workspace/n1205/iron-front-v7.9.34.zip. IAP edits in /workspace/rts-game untouched; stray shots/*.png not committed.
 - RESUME 2026-12-05 12:45 AM PT: v7.9.34 live (e66a13a). Next item tonight: Audit fix 1/8 (privacy policy relay wording), new worktree /workspace/n1205/wt off the live commit.
+
+## 2026-12-05 (Sat) afternoon — v7.9.35 LIVE: Audit fix 1/8: privacy policy relay wording done
+- **What changed:** privacy.html now says plainly that when a direct connection fails or "Hide my IP" is on, chat and game commands pass through public third-party relay servers, not encrypted; the Hide my IP tooltip, App Review notes and App Privacy note say the same; appstore-meta-test guards it. Commits 88f360f (fix) and 814eb49 (bump 7.9.35 + checklist).
+- **Gate:** /workspace/n1205/g/sum.txt on 814eb49 vs live ccb6aa0 (Dec 5, 12:45–6:36 AM PT): det73 / det74 / spawn-det IDENTICAL; all 9 node tests pass; 30 of 31 browser tests pass on the first run, resume-test failed under load and passed alone; check:www OK. GATE PASS.
+- **Live:** YES. ls-remote main was ccb6aa0; pushed 814eb49 by hash as a fast-forward (no force) at 2:52 PM PT; version.json showed v7.9.35 at 2:53 PM PT; live desktop + iPhone-landscape skirmish: NET_VERSION v7.9.35, 0 errors.
+- **Files:** /workspace/n1205/v7935-live-desktop.png, /workspace/n1205/v7935-live-iphone.png. IAP edits in /workspace/rts-game untouched; stray shots/*.png not committed.
