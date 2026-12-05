@@ -1,7 +1,7 @@
 # Iron Front — App Store readiness checklist (iPhone + iPad + Mac, one universal app)
 
 Kept by the nightly runs. Ranked: top of "Left" = next thing to do. Seller: **MBEP Productions LLC** (being formed).
-Last updated: v7.9.34, Fri Dec 4, 2026. Full how-to: APP-STORE.md (has uncommitted IAP edits — leave them).
+Last updated: v7.9.35, Sat Dec 5, 2026. Full how-to: APP-STORE.md (has uncommitted IAP edits — leave them).
 
 ## Done
 - [x] Game runs fully offline (three.js vendored, no CDN); `npm run check:www` checks the app bundle is self-contained (v7.7.2).
@@ -178,6 +178,11 @@ Last updated: v7.9.34, Fri Dec 4, 2026. Full how-to: APP-STORE.md (has uncommitt
       web desktop classic vs Hard, iPhone-size App Store app on Delta of Kings, Mac-size app Endless; exact tick + stateHash after resume),
       in `test/gate.sh`; `check:www` checks it is loaded; App Review notes mention it.
 
+- [x] **v7.9.35:** Audit fix 1/8 (security audit A10/F-02, Medium): `privacy.html` no longer claims game commands always go directly
+      between devices; it says plainly that when a direct connection fails or "Hide my IP" is on, player name, chat and game commands pass
+      through public third-party MQTT relay servers, not encrypted by the game (and that Hide my IP hides the IP from players, not from the
+      relays). Hide my IP tooltip, App Review notes and the App Privacy note match; `test/appstore-meta-test.js` guards the wording.
+
 ## Left (unblocked — nightly can do these, in order)
 1. ~~**iPad/Mac layout pass**~~ DONE v7.9.17/18/21/22 (iPad portrait match HUD v7.9.22). iPad touch HUD, menus, online lobby and Settings were checked at 1/1, 1/2, 1/3 and Stage Manager sizes.
 2. **Private-room host migration:** parked on purpose. Since v7.9.7 a private room is host + ONE friend (the other seats are closed), and with 2 humans a lost host can only mean the guest goes offline, so migration would be dead code. A tested implementation (12 s wait for the host, then elect; node tests in `recon-test.js` D2/F and `hostmig-test.js`) is saved off-repo in /workspace/n1121b/room-migration.patch for the day rooms allow 3+ humans again. (Hidden-tab host stall DONE v7.9.20.)
@@ -192,6 +197,10 @@ Last updated: v7.9.34, Fri Dec 4, 2026. Full how-to: APP-STORE.md (has uncommitt
 11. ~~Reduce Motion + Accessibility Nutrition Labels answers~~ DONE v7.9.30 (found on the Nov 29 re-check). ~~Sufficient Contrast audit of HUD/menu text~~ DONE v7.9.31 (label now Yes). ~~Colour-blind-friendly team marker~~ DONE v7.9.32 (team shapes; label now Yes). ~~Make ipad-portrait-test wait up to 5 s for the ✓~~ DONE Dec 2 (tests only).
 12. ~~Render stability smoke on iPhone / iPad / Mac~~ DONE Dec 2; in the gate (`test/gate.sh`) since v7.9.33 (tests only, no version bump): `test/render-stability-test.js`. The game loop catches render errors ("[v7.0.3 recovered] render: …") so they never become page errors; that is how the v7.9.32 overlay bug ("q is not defined" whenever a moving unit was selected, fixed in 46dcd1f before going live) got past most tests. The new test drives selection, move/attack-move paths, waypoints, rally line, health bars always, construction bar, zoom out/in, 20 s of sim and the end screen, with team shapes on and off, at iPhone landscape, iPad landscape + portrait and a Mac window, and fails on any recovered error (it fails on 82c7294 and passes on 46dcd1f). Add it to every gate.
 13. ~~Block a player (guideline 1.2)~~ DONE v7.9.33 (found on the Dec 3 re-check: mute only hid chat, a blocked player could still join your rooms).
+15. **Security audit fix queue** (`/workspace/reddit-checklist/iron-front-audit.md`, one per night): ~~1 privacy relay wording~~ DONE v7.9.35;
+    left: 2 support/report email MBEPproductions@gmail.com, 3 Map Builder out of the app bundle + close the localStorage unlock bypass,
+    4 URL overrides/debug flags off in production (not copied into invite links; web keeps everything unlocked), 5 slow-connection load time,
+    6 the 17 Math.* calls in sim.js/ai.js (determinism), then the remaining Low items.
 14. ~~Resume a match the system closed in the background~~ DONE v7.9.34 (found on the Dec 4 re-check: iOS ends backgrounded games under memory pressure and the match was lost; first device build: background the app, open a few big apps, come back and resume).
 
 All unblocked readiness items are done (item 2 parked on purpose; re-checked Dec 3 and found + did item 13; Dec 4 found + did item 14). Known test flake: mobile-play-test "card tap -> ready" can fail under heavy gate load (live 08a73d4 too); passes alone. Accessibility labels now Yes: Dark Interface, Differentiate Without Color Alone, Sufficient Contrast, Reduced Motion; still honestly No: VoiceOver, Voice Control, Larger Text (bigger jobs, not planned). Also re-checked Nov 28: offline play, iPhone 224 maps, hidden-tab host, onboarding/settings were already done; the ipad-portrait "768x1024 placing: ✓ not visible" failure is a test timing flake (the ✓ is shown on the next drawn frame, which under gate load can take >600 ms), not a game bug. Next nightly: re-check for any new unblocked App Store item; otherwise the older queue (4c HARD AI math, 5a infantry remodel, 5b map polish, 6 lighter AI testing, 7 ai71 flaky tests).
