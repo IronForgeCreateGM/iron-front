@@ -62,7 +62,7 @@ Last updated: v7.9.35, Sat Dec 5, 2026. Full how-to: APP-STORE.md (has uncommitt
 - [x] **v7.9.19:** "⚑ Report a player" inside an online lobby no longer leaves the lobby in the App Store app: a panel on top of the lobby
       (mute / chat off / leave tips) with **Open report form** (prefilled GitHub issue incl. room code, through `IF_LINKS` → in-app Safari sheet
       if `@capacitor/browser` is installed, otherwise Safari; the lobby page stays) and Back to lobby. Web unchanged (new tab). `js/chatsafe.js`,
-      `test/report-lobby-test.js`. Support email for reports still blocked on the LLC.
+      `test/report-lobby-test.js`. Support email for reports added in v7.9.36 (audit fix 2/8).
 - [x] **v7.9.20:** hidden-tab host stall (online polish): new `js/bgtick.js` (`IF_TICK.every(fn, ms)`, one inline Worker ticking every 100 ms,
       falls back to setInterval; `?bgtick=0` forces the fallback). Used by the online lockstep keep-alive (`main.js`) and the relay
       heartbeat + MQTT keep-alive (`relay.js`), so a host whose desktop tab is in the background (or a Mac window behind others) keeps sending turns
@@ -197,8 +197,8 @@ Last updated: v7.9.35, Sat Dec 5, 2026. Full how-to: APP-STORE.md (has uncommitt
 11. ~~Reduce Motion + Accessibility Nutrition Labels answers~~ DONE v7.9.30 (found on the Nov 29 re-check). ~~Sufficient Contrast audit of HUD/menu text~~ DONE v7.9.31 (label now Yes). ~~Colour-blind-friendly team marker~~ DONE v7.9.32 (team shapes; label now Yes). ~~Make ipad-portrait-test wait up to 5 s for the ✓~~ DONE Dec 2 (tests only).
 12. ~~Render stability smoke on iPhone / iPad / Mac~~ DONE Dec 2; in the gate (`test/gate.sh`) since v7.9.33 (tests only, no version bump): `test/render-stability-test.js`. The game loop catches render errors ("[v7.0.3 recovered] render: …") so they never become page errors; that is how the v7.9.32 overlay bug ("q is not defined" whenever a moving unit was selected, fixed in 46dcd1f before going live) got past most tests. The new test drives selection, move/attack-move paths, waypoints, rally line, health bars always, construction bar, zoom out/in, 20 s of sim and the end screen, with team shapes on and off, at iPhone landscape, iPad landscape + portrait and a Mac window, and fails on any recovered error (it fails on 82c7294 and passes on 46dcd1f). Add it to every gate.
 13. ~~Block a player (guideline 1.2)~~ DONE v7.9.33 (found on the Dec 3 re-check: mute only hid chat, a blocked player could still join your rooms).
-15. **Security audit fix queue** (`/workspace/reddit-checklist/iron-front-audit.md`, one per night): ~~1 privacy relay wording~~ DONE v7.9.35;
-    left: 2 support/report email MBEPproductions@gmail.com, 3 Map Builder out of the app bundle + close the localStorage unlock bypass,
+15. **Security audit fix queue** (`/workspace/reddit-checklist/iron-front-audit.md`, one per night): ~~1 privacy relay wording~~ DONE v7.9.35; ~~2 support/report email MBEPproductions@gmail.com~~ DONE v7.9.36 (support page, privacy policy, in-lobby report panel ✉ Email a report with the room code prefilled, review notes);
+    left: 3 Map Builder out of the app bundle + close the localStorage unlock bypass,
     4 URL overrides/debug flags off in production (not copied into invite links; web keeps everything unlocked), 5 slow-connection load time,
     6 the 17 Math.* calls in sim.js/ai.js (determinism), then the remaining Low items.
 14. ~~Resume a match the system closed in the background~~ DONE v7.9.34 (found on the Dec 4 re-check: iOS ends backgrounded games under memory pressure and the match was lost; first device build: background the app, open a few big apps, come back and resume).
@@ -221,7 +221,6 @@ All unblocked readiness items are done (item 2 parked on purpose; re-checked Dec
   regions that require it; if yes it is a small Swift plugin on the first Xcode build (v7.9.29).
 - Availability: untick China mainland in App Store Connect (no Chinese game licence) (v7.9.29).
 - Accessibility Nutrition Labels: confirm the v7.9.30/v7.9.31/v7.9.32 answers (Sufficient Contrast = Yes since v7.9.31, Differentiate Without Color Alone = Yes since v7.9.32) in App Store Connect (per device); on the first device build glance at the HUD on a snowy map in bright light and check the team shape badges read at iPhone size; on the first device build turn on Reduce Motion and check the title screen stands still and explosions do not shake the camera; check the frost/desert maps are acceptable for Dark Interface.
-- A support/report email for MBEP Productions LLC (player reports currently go to GitHub issues; Apple prefers a direct contact, and a
-  GitHub issue needs a GitHub account; once the email exists add it to support.html#report and the in-lobby report panel).
+- ~~A support/report email~~ DONE v7.9.36: MBEPproductions@gmail.com is on support.html (help + #report), privacy.html and the in-lobby report panel. Check the inbox for player reports; on the first device build tap ✉ Email a report in a lobby and check Mail opens with the room code filled in.
 - On the first device build: block a friend in a private room from a second iPhone and check they are removed and refused (v7.9.33).
 - On the first device build: start a long match on a big map, background the app, open several heavy apps until iOS closes it, reopen and ⏯ Resume match; note how long the catch-up takes on an older iPhone (v7.9.34).

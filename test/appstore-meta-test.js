@@ -27,6 +27,10 @@ if (/go directly between the players/.test(priv) || /used only to connect/.test(
 if (!/relay servers/.test(priv) || !/not encrypted/.test(priv) || !/Hide my IP/.test(priv)) errs.push('privacy.html must say relayed chat and commands (incl. Hide my IP) are not encrypted');
 if (!sup.includes('github.com/IronForgeCreateGM/iron-front/issues') || !sup.includes('privacy.html')) errs.push('support.html needs the issues link and privacy link');
 if (!/Restore purchases/.test(sup)) errs.push('support.html should explain Restore purchases');
+// audit fix 2/8 (v7.9.36): a published support/report email (Apple guideline 1.2 contact info) on the support page, the privacy policy and the report panel
+{ const em = 'mailto:MBEPproductions@gmail.com'; if (!sup.includes('id="supportEmail" href="' + em) || !sup.includes('id="reportEmail" href="' + em)) errs.push('support.html must publish the support + report email (mailto:MBEPproductions@gmail.com)');
+  if (!priv.includes(em)) errs.push('privacy.html must give the contact email');
+  if (!rd('js/chatsafe.js').includes("IF_REPORT_EMAIL = 'MBEPproductions@gmail.com'")) errs.push('report panel must offer the report email'); }
 // the App Store app must never load the analytics / crash SDKs (matches the "Data Not Collected" answer)
 for (const f of ['js/analytics.js', 'js/sentry.js']) if (!/native\s*\|\|/.test(rd(f)) && !/\|\|\s*native/.test(rd(f))) errs.push(f + ' must skip the native app');
 if (!rd('scripts/build-www.js').includes("'support.html'")) errs.push('build-www must copy support.html');

@@ -18,6 +18,8 @@ const root = path.resolve(__dirname, '..'), PORT = 8760 + Math.floor(Math.random
     const s = await pg.evaluate(() => { const b = document.getElementById('reportBox'); return { shown: !!b && getComputedStyle(b).display !== 'none', url: location.href, code: ONL.code, host: ONL.host, btns: b ? [...b.querySelectorAll('button')].map(x => Math.round(x.getBoundingClientRect().height)) : [] }; });
     ok(s.shown && s.url === url0 && s.code === code && s.host, 'app: Report opens a panel on top of the lobby, the page and the room stay as they were');
     ok(s.btns.length === 2 && s.btns.every(h => h >= 44), 'app: panel buttons are 44 px or taller ' + s.btns);
+    { const em = await pg.evaluate(() => { const a = document.getElementById('reportEmail'); return a ? a.getAttribute('href') : ''; });
+      ok(/^mailto:MBEPproductions@gmail\.com\?subject=Iron%20Front%20player%20report&body=/.test(em) && em.includes(encodeURIComponent('Room code: ' + code)), 'app: report panel offers a private email report with the room code (audit fix 2/8): ' + em.slice(0, 70)); }
     await pg.click('#reportOpen'); await pg.waitForTimeout(400); const bo = await pg.evaluate(() => window.__bo || []);
     ok(bo.length === 1 && /^https:\/\/github\.com\/IronForgeCreateGM\/iron-front\/issues\/new\?title=Player%20report/.test(bo[0]) && bo[0].includes(encodeURIComponent('Room code: ' + code)), 'app: Open report form -> in-app browser sheet with the prefilled GitHub issue (room code included): ' + (bo[0] || '').slice(0, 90));
     ok(pg.url() === url0, 'app: still on the lobby page after opening the report form');

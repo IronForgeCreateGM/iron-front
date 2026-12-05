@@ -137,8 +137,8 @@ Connect Help "Age ratings values and definitions" and the App Store Connect rele
 
 ## EU Digital Services Act — trader status (needs the LLC)
 - To sell in the EU, App Store Connect asks whether the seller is a **trader**. MBEP Productions LLC sells an in-app purchase, so answer
-  **trader**; Apple then shows the LLC's address, phone and email on the EU product page. Needs the LLC's business address, a support
-  phone number and a support email (still open; see docs/app-store-readiness.md). Apple can hold EU distribution until this is verified.
+  **trader**; Apple then shows the LLC's address, phone and email on the EU product page. Needs the LLC's business address and a support
+  phone number; support email: MBEPproductions@gmail.com (v7.9.36) (address/phone still open; see docs/app-store-readiness.md). Apple can hold EU distribution until this is verified.
 
 ## Accessibility Nutrition Labels — proposed answers (Nicholas to confirm) (v7.9.30)
 App Store Connect → App Accessibility. Voluntary today (checked Nov 29 2026); Apple says it will become required for new apps and
@@ -171,7 +171,7 @@ Display → Reduce motion on the Mac) and check the title screen stands still an
 > Settings → Restore purchases restores it. The app collects no data.
 > Lobby chat (private rooms only) is off by default; players turn it on with 💬. Offensive words are masked, 🔇 mutes a player,
 > 🚫 Block (next to a player's name in the lobby) hides their chat, removes them from a room you host and keeps them out of your
-> rooms (a guest who blocks the host leaves; Quick Match never starts with a blocked player), and ⚑ Report a player opens a report form.
+> rooms (a guest who blocks the host leaves; Quick Match never starts with a blocked player), and ⚑ Report a player offers a private email report to MBEPproductions@gmail.com or a public report form.
 > If the app is closed during an offline match (or the system ends it in the background), the home screen offers ⏯ Resume match,
 > which restores the match where it stopped and waits on the pause screen.
 
