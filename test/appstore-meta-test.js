@@ -22,6 +22,9 @@ if (!/<key>NSPrivacyCollectedDataTypes<\/key>\s*<array\/>/.test(pm)) errs.push('
 const priv = rd('privacy.html'), sup = rd('support.html');
 if (!priv.includes('MBEP Productions LLC')) errs.push('privacy.html must name MBEP Productions LLC');
 if (!priv.includes('support.html')) errs.push('privacy.html should link the support page');
+// audit fix 1/8 (v7.9.35): the policy must not claim commands always go directly between devices; it must say relayed chat/commands are unencrypted
+if (/go directly between the players/.test(priv) || /used only to connect/.test(priv)) errs.push('privacy.html still claims online traffic is always direct');
+if (!/relay servers/.test(priv) || !/not encrypted/.test(priv) || !/Hide my IP/.test(priv)) errs.push('privacy.html must say relayed chat and commands (incl. Hide my IP) are not encrypted');
 if (!sup.includes('github.com/IronForgeCreateGM/iron-front/issues') || !sup.includes('privacy.html')) errs.push('support.html needs the issues link and privacy link');
 if (!/Restore purchases/.test(sup)) errs.push('support.html should explain Restore purchases');
 // the App Store app must never load the analytics / crash SDKs (matches the "Data Not Collected" answer)

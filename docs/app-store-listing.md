@@ -64,6 +64,10 @@ Free to play with USA, Russia, Germany and France on Iron Crossroads and Frostli
 - **Data collection:** "No, we do not collect data from this app." The App Store app never loads Sentry or PostHog
   (both skip `window.Capacitor` native), purchases are handled by Apple, and Game Center data is handled by Apple.
 - **Tracking:** No. Privacy manifest: `ios-plugin/PrivacyInfo.xcprivacy` (copy into `ios/App/App/` and add to the App target).
+- **Online relays (audit fix 1/8, v7.9.35):** private-room online play may pass the player name, chat and game commands through public
+  third-party relay servers (MQTT brokers) in real time when a direct connection fails or "Hide my IP" is on, unencrypted; the privacy policy
+  says so plainly. We do not operate or store anything on them, so the answer stays "Data Not Collected" (Apple: data only transmitted to
+  service a request in real time is not "collected"); Nicholas to confirm when filling in App Store Connect.
 - **Third-party SDKs in the app:** Capacitor (ships its own privacy manifest), three.js and Trystero (JavaScript, no data collection).
 
 ## Age rating questionnaire — proposed answers (Nicholas to confirm)
@@ -161,7 +165,8 @@ Display → Reduce motion on the Mac) and check the title screen stands still an
 
 ## App Review notes (draft)
 > Iron Front is a real-time strategy game. No login is required. Single-player Skirmish, Endless and Watch modes work fully offline.
-> Online play is optional: "Play Online" hosts a private room with a code (peer-to-peer WebRTC), and "Quick Match" uses Game Center.
+> Online play is optional: "Play Online" hosts a private room with a code (peer-to-peer WebRTC; if a direct connection fails or "Hide my IP" is on,
+> chat and game commands pass through public third-party MQTT relay servers, unencrypted, as the privacy policy says), and "Quick Match" uses Game Center.
 > To test the in-app purchase: tap Brazil, Iran, China or Japan in the country picker (or a locked map) to open the Full Unlock sheet;
 > Settings → Restore purchases restores it. The app collects no data.
 > Lobby chat (private rooms only) is off by default; players turn it on with 💬. Offensive words are masked, 🔇 mutes a player,
