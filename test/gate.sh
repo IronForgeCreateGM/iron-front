@@ -10,7 +10,9 @@ set -u
 [ -z "${NODE_PATH:-}" ] && [ -d /usr/local/lib/pnpm/5/.pnpm/playwright-core@1.59.1/node_modules ] && export NODE_PATH=/usr/local/lib/pnpm/5/.pnpm/playwright-core@1.59.1/node_modules
 d=$(cd "$(dirname "$0")/.." && pwd); base=$(cd "$1" && pwd); G=$2; HBF=${3:-}
 mkdir -p "$G/det" "$G/node" "$G/br"; cd "$d"
-( exec python3 -m http.server 8765 >/dev/null 2>&1 ) & SRV=$!; sleep 1
+# own server on a free port (a stale server left on 8765 by an older run would otherwise serve old code to privacy-test)
+PORT=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])')
+( exec python3 -m http.server $PORT --bind 127.0.0.1 >/dev/null 2>&1 ) & SRV=$!; sleep 1
 HB=; if [ -n "$HBF" ]; then ( while sleep 240; do date > "$HBF"; done ) & HB=$!; fi
 S=$G/sum.txt; echo "GATE start $(date) sha=$(git rev-parse --short HEAD) base=$(git -C "$base" rev-parse --short HEAD)" > $S
 NODE_T="units-test appstore-meta-test appstore-shots-meta-test chatsafe-test namesafe-test net-test netsec-test lobby-ready-test replay-test"
@@ -19,11 +21,12 @@ PIDS=()
 for x in base wt; do ( src=$([ $x = base ] && echo "$base" || echo "$d")
   for k in det73-test det74-test spawn-det; do timeout 1200 node "$d/test/$k.js" "$src" > "$G/det/$k-$x.log" 2>&1; echo "$k-$x exit=$?" >> $S; done ) & PIDS+=($!); done
 ( for t in $NODE_T; do timeout 900 node test/$t.js > $G/node/$t.log 2>&1; echo "$t exit=$?" >> $S; done
-  for t in $BR_T; do timeout 900 node test/$t-test.js > $G/br/$t.log 2>&1; echo "br-$t exit=$?" >> $S; done
+  for t in $BR_T; do a=; [ $t = privacy ] && a=http://localhost:$PORT/index.html; to=900; [ $t = flags ] && to=1800 # flags: ~15 min alone on this box (software GL)
+    timeout $to node test/$t-test.js $a > $G/br/$t.log 2>&1; echo "br-$t exit=$?" >> $S; done
   npm run check:www > $G/www.log 2>&1; echo "www exit=$?" >> $S ) & PIDS+=($!)
 wait "${PIDS[@]}"
 for k in det73-test det74-test spawn-det; do cmp -s $G/det/$k-base.log $G/det/$k-wt.log && echo "$k identical=True" >> $S || echo "$k identical=False" >> $S; done
-for t in $(grep -oP '^br-\K[\w-]+(?= exit=[1-9])' $S); do timeout 900 node test/$t-test.js > $G/br/$t-alone.log 2>&1; echo "br-$t alone exit=$?" >> $S; done
+for t in $(grep -oP '^br-\K[\w-]+(?= exit=[1-9])' $S); do a=; [ $t = privacy ] && a=http://localhost:$PORT/index.html; timeout 1800 node test/$t-test.js $a > $G/br/$t-alone.log 2>&1; echo "br-$t alone exit=$?" >> $S; done
 for t in $(grep -oP '^(?!det|spawn|www|br-)\K[\w-]+(?= exit=[1-9])' $S); do timeout 900 node test/$t.js > $G/node/$t-alone.log 2>&1; echo "$t alone exit=$?" >> $S; done # e.g. lobby-ready (two Chrome tabs) under load
 kill $SRV ${HB:-} 2>/dev/null
 bad=$(grep -E '^(det|spawn|www).* exit=[1-9]|identical=False' $S; for t in $(grep -oP '^(?!det|spawn|www)\K[\w-]+(?= exit=[1-9])' $S); do grep -q "^$t alone exit=0" $S || echo "$t"; done)
