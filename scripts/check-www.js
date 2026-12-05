@@ -48,6 +48,8 @@ if (!/src="js\/main\.js[^"]*"><\/script>\s*<script src="js\/resume\.js/.test(htm
   if (html.includes('mapBuilderBtn')) errs.push('App Store bundle: index.html still has the Map Builder button (mapBuilderBtn)');
   for (const needle of ['MB_HASH', 'MB_TOKEN_HASH', 'mbSha', 'MBE', 'mbNewDlg', '@mb-editor-begin', 'crypto.subtle']) if (ed.includes(needle)) errs.push('App Store bundle: js/editor.js still has the Map Builder (' + needle + ')');
   if (!/function mbUnlocked\(\) \{ return false; \}/.test(ed) || !/function cmGet\(/.test(ed)) errs.push('App Store bundle: js/editor.js must keep cmGet and a locked mbUnlocked()'); }
+{ const first = html.match(/<script[^>]*src="([^"]+)"/); // audit fix 4/8 (v7.9.38): URL overrides / debug flags are off in the app
+  if (!first || !/^js\/prodgate\.js/.test(first[1]) || !fs.existsSync(path.join(www, 'js/prodgate.js'))) errs.push('index.html must load js/prodgate.js as its first script (no ?unlock= / ?relays= / debug flags in the app, v7.9.38)'); }
 warn.forEach(w => console.log('NOTE ' + w));
 console.log(`www/: ${n} files, ${(bytes / 1048576).toFixed(1)} MB, ${refs.length} references checked, version ${pkg}`);
 console.log(errs.length ? 'CHECK-WWW FAIL\n' + errs.join('\n') : 'CHECK-WWW OK'); process.exit(errs.length ? 1 : 0);

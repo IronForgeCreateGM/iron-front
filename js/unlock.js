@@ -271,7 +271,8 @@ async function unlockBoot() {
   // QA URL overrides (device-local persistence)
   try {
     const qs = (typeof QS !== 'undefined') ? QS : new URLSearchParams(location.search);
-    if (qs.get('unlock') === '1') { UNLOCK.forceGate = false; unlockGrantQA(); }
+    if (window.IF_PROD) { /* v7.9.38 (audit 4/8): no ?unlock= in production (live site or the app); web stays fully unlocked, the app stays gated */ }
+    else if (qs.get('unlock') === '1') { UNLOCK.forceGate = false; unlockGrantQA(); }
     else if (qs.get('unlock') === '0') { UNLOCK.forceGate = true; unlockClearQA(); }
     // Automated tests that pick locked human factions (lobbytest / selftest) grant unlock for this session only
     else if (qs.get('lobbytest') || qs.get('selftest') || qs.get('unlocktest')) {

@@ -213,7 +213,7 @@ function onlHost(keep) {
   onlVersionCheck(); ONL.host = true; ONL.ready = false; ONL.name = onlName(); const code = keep || onlCode(); onlJoinRoom(code);
   onlPrepHostSlots();
   onlShowPanel(true); onlHostStartVisible(true); onlSetReady(false, true);
-  const _q = new URLSearchParams(location.search), _x = ['relays', 'mqtt', 'trackers', 'strategies', 'turn'].filter(k => _q.get(k)).map(k => '&' + k + '=' + encodeURIComponent(_q.get(k))).join(''); const link = onlGameUrl() + '?room=' + code + _x + (onlHideIP() && !_q.get('strategies') ? '&strategies=relay' : ''); // share link keeps signalling/TURN overrides
+  const link = onlGameUrl() + '?room=' + code + (onlHideIP() ? '&strategies=relay' : ''); // v7.9.38 (audit 4/8): the invite link never carries signalling/TURN overrides (?relays ?mqtt ?trackers ?turn); only room (+ strategies=relay for Hide my IP)
   onlShowCode(code, link);
   onlStatus(`Share this room code with your friend, or send the invite link. ${onlHideIP() ? '<span class="dim">(🛡 IP hidden: relay only)</span> ' : ''}${location.protocol === 'file:' ? '⚠ Hosting from file:// — friends must open the same game build via https.' : ''}`);
   ONL.handlers.hello = (d, pid) => {

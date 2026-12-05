@@ -15,7 +15,7 @@ PORT=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print
 ( exec python3 -m http.server $PORT --bind 127.0.0.1 >/dev/null 2>&1 ) & SRV=$!; sleep 1
 HB=; if [ -n "$HBF" ]; then ( while sleep 240; do date > "$HBF"; done ) & HB=$!; fi
 S=$G/sum.txt; echo "GATE start $(date) sha=$(git rev-parse --short HEAD) base=$(git -C "$base" rev-parse --short HEAD)" > $S
-NODE_T="units-test appstore-meta-test appstore-shots-meta-test chatsafe-test namesafe-test net-test netsec-test lobby-ready-test replay-test"
+NODE_T="units-test prodgate-test appstore-meta-test appstore-shots-meta-test chatsafe-test namesafe-test net-test netsec-test lobby-ready-test replay-test"
 BR_T="render-stability resume block teamshape contrast motion gpuloss appfeel appweb howto setup-layout hud-short ipad-portrait report-lobby extlinks privacy chatsafe-browser mobile-play mobile replay ui7 flags fogkeys mapgate unlock apppause v7914-mobile-perf"
 PIDS=()
 for x in base wt; do ( src=$([ $x = base ] && echo "$base" || echo "$d")

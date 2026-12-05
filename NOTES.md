@@ -24,7 +24,7 @@ No build step. `index.html` loads classic scripts in order (globals, no ES modul
 - To add a unit: add `UT` entry in data.js plus `UNIT_MODELS[t](B)` in models.js (body/turret/rotor parts plus `B.piv`). Portraits are generated automatically.
 
 ## URL params (testing)
-`?autostart=1`, `?demo=SECONDS&zoom=Z&ox=&oy=` (AI vs AI fast-forward, camera on fighting), `?selftest=1`, `?stress=150` (draw-call stress), `?q=low|med|high|ultra`, `?dbg=1`.
+`?autostart=1`, `?demo=SECONDS&zoom=Z&ox=&oy=` (AI vs AI fast-forward, camera on fighting), `?selftest=1`, `?stress=150` (draw-call stress), `?q=low|med|high|ultra`, `?dbg=1`. **Since v7.9.38 these QA flags (and ?unlock=, ?relays/?mqtt/?trackers/?turn/?strategies) work only on localhost / 127.0.0.1 / file:// — on the live site (ironforgecreategm.github.io) and in the app `js/prodgate.js` strips them from the URL before anything reads it (kept: room, name, key, v, motion, analytics=0, sentry=0, strategies=relay). Test locally with `python3 -m http.server`.**
 Headless: `node test/sim-test.js`; Chrome: `google-chrome --headless=new --use-angle=swiftshader --enable-unsafe-swiftshader --virtual-time-budget=4000 --screenshot=... "file://.../index.html?demo=300&q=ultra"`.
 
 ## v3.1

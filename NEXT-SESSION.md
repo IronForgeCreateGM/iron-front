@@ -1,6 +1,8 @@
 ## SHIPPED Tue Dec 8 nightly: v7.9.37 Audit fix 3/8 LIVE — see NIGHTLY-LOG
 Map Builder is out of the App Store bundle (build-www strips it, check-www enforces) and the localStorage unlock bypass is closed (key-derived device token). Live main = d50b6da + log commit. Re-open the private key link once on each device.
 - NEXT: Audit fix 4/8 (audit4 4b227f9, v7.9.38) is NOT ready: its gate g4 failed on app-mode tests (appfeel "app ?appfeel=0: off", contrast "iphone-app", report-lobby app part waits for #hostBtn) — likely js/prodgate.js strips the QA query params in simulated app mode. Rebase it on the new main, keep QA flags when the test harness is detected (or adjust the tests), run the full test/gate.sh, ship only on GATE PASS. Then fix 5/8 slow-connection load time.
+## READY Sat Dec 5 (audit fix 4/8, v7.9.38, not pushed yet)
+- URL overrides and debug flags are off in production: new first script `js/prodgate.js` (live site + App Store app only) strips every query parameter except room, name, key, v, motion=reduce|full, analytics=0, sentry=0 and strategies=relay before any other script reads it; invite links carry only `?room=` (+ `&strategies=relay` for Hide my IP); `?unlock=` is ignored in production (web stays fully unlocked, app stays gated). localhost / file:// keep all QA flags. Guards: `test/prodgate-test.js` (in `test/gate.sh`), `scripts/check-www.js` (prodgate.js must be the first script in the bundle).
 
 ## SHIPPED Sat Nov 14 evening: v7.9.8 online auto-reconnect — see NIGHTLY-LOG
 Room games no longer split when a connection blips: the guest waits on "Reconnecting…" (45 s, with a Stop waiting button), re-opens the room by itself and the host hands the seat back with a full resync. Also fixed the 20 s freeze right after a rejoin. Held: host migration for private rooms. Tests: test/recon-test.js, test/recon-browser-test.js.
@@ -48,7 +50,7 @@ Hard bots send a parked late-game air stack together on a back-of-base flank (av
 France Hard bots now actually build the 5–6 Grand Cannon opening in FFA (they already could in 1v1/teams). Root cause: `fort79` waited for a 2500 idle bank that FFA never holds, and waited until 5:00 even after tech. Fix queues the cannon immediately after tech and places it beside the lane.
 
 ## SHIPPED night Nov 6: v7.8.5 Full Unlock free-tier scaffolding LIVE
-Country gate only (map gating next). Free You-factions: USA, Russia, Germany, France. Locked until $4.99 Full Unlock: Brazil, Iran, China, Japan. `js/unlock.js` + IronIAP stub; QA `?unlock=1`/`0`; Settings Restore. Bots unrestricted. No sim/AI/stat changes.
+Country gate only (map gating next). Free You-factions: USA, Russia, Germany, France. Locked until $4.99 Full Unlock: Brazil, Iran, China, Japan. `js/unlock.js` + IronIAP stub; QA `?unlock=1`/`0` (local/dev only since v7.9.38: ignored on the live site and in the app); Settings Restore. Bots unrestricted. No sim/AI/stat changes.
 
 ## RESUME NOTE ~12:45 AM PT Fri Nov 6 (nightly)
 - Live target after push: v7.8.5. Primary item (queue 8 / Nov 4 monetization) shipped as country unlock.
