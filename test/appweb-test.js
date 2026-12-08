@@ -19,7 +19,7 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebK
   const srv = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
   await new Promise(r => setTimeout(r, 1200));
   const br = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'] });
-  const CAP = `window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: {} };`;
+  const CAP = `window.__IF_QA = true; window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: {} };`;
   const SHARE = `window.__sh = []; navigator.canShare = o => !!(o && o.files && o.files.length); navigator.share = o => { window.__sh.push({ n: o.files[0].name, t: o.files[0].type, sz: o.files[0].size }); return Promise.resolve(); };`;
   const NOSHARE = `try { Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true }); } catch (e) {}`;
   async function mk(init, opt) {

@@ -10,7 +10,7 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebK
   const srv = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
   await new Promise(r => setTimeout(r, 1200));
   const br = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'] });
-  const CAP = `window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: {} };`;
+  const CAP = `window.__IF_QA = true; window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: {} };`;
   async function mk(init, opt, q) {
     const ctx = await br.newContext(Object.assign({ viewport: { width: 1280, height: 800 } }, opt || {}));
     const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));

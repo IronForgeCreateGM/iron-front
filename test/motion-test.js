@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, '..'), PORT = 8630 + Math.floor(Math.random
   const srv = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
   await new Promise(r => setTimeout(r, 1200));
   const br = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'] });
-  const CAP = `window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: {} };`;
+  const CAP = `window.__IF_QA = true; window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: {} };`;
   const allErrs = [];
   async function mk(opt, q, init) {
     const ctx = await br.newContext(Object.assign({ viewport: { width: 1280, height: 800 } }, opt || {}));

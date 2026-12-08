@@ -62,7 +62,7 @@ async function browser(port, reuse, size) {
     await B.ev(`document.getElementById('chatToggle').click()`); lb = await lines(B);
     if (!lb.some(t => /HostBot: hello guest/.test(t))) throw new Error('turning chat back on did not show messages ' + JSON.stringify(lb) + ' host:' + JSON.stringify(await lines(A)));
     // App Store app (Capacitor native): chat defaults to OFF
-    const nat = await B.ev(`(() => { localStorage.removeItem('if_chat'); window.Capacitor = { isNativePlatform: () => true }; const r = chatEnabled(); delete window.Capacitor; return r; })()`);
+    const nat = await B.ev(`(() => { localStorage.removeItem('if_chat'); window.__IF_QA = true; window.Capacitor = { isNativePlatform: () => true }; const r = chatEnabled(); delete window.Capacitor; return r; })()`);
     if (nat !== false) throw new Error('native default should be chat off');
     const sup = await (await fetch(`http://127.0.0.1:${PORT}/support.html`)).text(); if (!/id="report"/.test(sup)) throw new Error('support.html#report missing');
     ok = true;

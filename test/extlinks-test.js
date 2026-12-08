@@ -14,7 +14,7 @@ const root = path.resolve(__dirname, '..'), PORT = 8700 + Math.floor(Math.random
   const srv = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
   await new Promise(r => setTimeout(r, 1200));
   const br = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'] });
-  const CAP = browser => `window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: {} }; window.__bo = [];` + (browser ? `window.Capacitor.Plugins.Browser = { open: o => { window.__bo.push(o.url); try { sessionStorage.setItem('bo', JSON.stringify(window.__bo)); } catch (e) {} return Promise.resolve(); } };` : '');
+  const CAP = browser => `window.__IF_QA = true; window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: {} }; window.__bo = [];` + (browser ? `window.Capacitor.Plugins.Browser = { open: o => { window.__bo.push(o.url); try { sessionStorage.setItem('bo', JSON.stringify(window.__bo)); } catch (e) {} return Promise.resolve(); } };` : '');
   async function mk(init) {
     const ctx = await br.newContext({ viewport: { width: 1280, height: 800 } }); const pg = await ctx.newPage(); const errs = [], pops = [];
     pg.on('pageerror', e => errs.push(e.message)); ctx.on('page', p => pops.push(p));

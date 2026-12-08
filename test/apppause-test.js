@@ -7,7 +7,7 @@ const URL0 = process.argv[2] || 'file://' + path.resolve(__dirname, '../index.ht
   const hide = (pg, h) => pg.evaluate(h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => h ? 'hidden' : 'visible' }); document.dispatchEvent(new Event('visibilitychange')); }, h);
   for (const app of [true, false]) {
     const ctx = await br.newContext({ viewport: { width: 1400, height: 900 } }); const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
-    if (app) await pg.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios' }; });
+    if (app) await pg.addInitScript(() => { window.__IF_QA = true; window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios' }; });
     await pg.goto(URL0 + '?q=low&mobile=0'); await pg.waitForTimeout(2500);
     await pg.evaluate(() => { startGame('normal', { seed: 7, map: 'classic', fog: false, slots: buildSlots([['human', 'A', 'bra'], ['easy', 'B', 'rus']], null, 'classic') }); audioInit(); });
     await pg.waitForTimeout(2500);

@@ -38,7 +38,7 @@ const zlib = require('zlib');
   const off = (tag, R) => ok(!R.flags[0] && !R.flags[1] && !R.ext.length, tag + ': Sentry + PostHog off, 0 external requests ' + JSON.stringify(R.flags.slice(0, 4)) + ' ' + R.ext.slice(0, 2).join(' '));
   off('file:// (offline zip)', await run(FILE + '?sentry=1&analytics=1'));
   off('http under webdriver (no opt-in)', await run(HTTP));
-  off('App Store app (Capacitor native)', await run(HTTP + '?sentry=1&analytics=1', { init: () => { window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios' }; } }));
+  off('App Store app (Capacitor native)', await run(HTTP + '?sentry=1&analytics=1', { init: () => { window.__IF_QA = true; window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios' }; } }));
   off('?sentry=0&analytics=0', await run(HTTP + '?sentry=0&analytics=0'));
   const dnt = await run(HTTP + '?analytics=1', { init: () => { Object.defineProperty(Navigator.prototype, 'doNotTrack', { get: () => '1' }); } });
   ok(!dnt.flags[1] && !dnt.ph.length, 'Do Not Track: PostHog off');

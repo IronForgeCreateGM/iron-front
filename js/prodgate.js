@@ -8,7 +8,10 @@
   try {
     const L = window.location, C = window.Capacitor;
     const native = !!(C && (typeof C.isNativePlatform === 'function' ? C.isNativePlatform() : C.isNative));
-    const prod = native || L.hostname === 'ironforgecreategm.github.io';
+    // QA harness only: the test suite fakes the app with a Capacitor stub and sets window.__IF_QA = true in an init script (before any page script),
+    // so app-mode tests keep their QA flags. Nothing in a URL can set it, the real app never does, and it is ignored on the live site.
+    const live = L.hostname === 'ironforgecreategm.github.io', qa = native && !live && window.__IF_QA === true;
+    const prod = (native && !qa) || live;
     window.IF_PROD = prod;
     if (!prod || !L.search) return;
     const KEEP = { room: null, name: null, key: null, v: null, motion: /^(reduce|full)$/, analytics: /^0$/, sentry: /^0$/, strategies: /^relay$/ };

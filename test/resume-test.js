@@ -30,7 +30,7 @@ const URL0 = process.argv[2] || 'file://' + path.resolve(__dirname, '../index.ht
   ];
   for (const c of cases) {
     const ctx = await br.newContext({ viewport: c.vp, hasTouch: !!c.touch }); const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
-    if (c.app) await pg.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios' }; });
+    if (c.app) await pg.addInitScript(() => { window.__IF_QA = true; window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios' }; });
     await pg.goto(URL0 + c.q); await pg.waitForTimeout(2000);
     ok((await btn(pg)) === null, c.tag + ': no Resume offer on a fresh device');
     await pg.evaluate(c => { startGame('normal', { seed: 4321, map: c.map, mode: c.mode, fog: true, slots: buildSlots(c.slots, null, c.map) }); }, c);

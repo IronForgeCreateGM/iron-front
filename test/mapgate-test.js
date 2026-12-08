@@ -103,7 +103,7 @@ const LOCKED = ['volcano', 'volcano8', 'razorwheel', 'shatteredmoon', 'deltaking
   }
   // --- 5. native (fake Capacitor) without purchase: gated by default; replays not gated ---
   {
-    const { ctx, pg, errs } = await page('?q=low', () => { window.Capacitor = { isNativePlatform: () => true, Plugins: {} }; });
+    const { ctx, pg, errs } = await page('?q=low', () => { window.__IF_QA = true; window.Capacitor = { isNativePlatform: () => true, Plugins: {} }; });
     const st = await state(pg);
     ok(st.gate && !st.owned && st.lockedOpts.includes('volcano8') && st.facs === 4, 'native default: maps + countries gated ' + JSON.stringify([st.gate, st.owned, st.facs]));
     const rp = await pg.evaluate(() => { try { startGame('normal', { replay: { cmds: [], hash: [], slots: [{ ai: true, diff: 'easy', ally: 0, fac: 'jpn' }, { ai: true, diff: 'easy', ally: 1, fac: 'chn' }] }, map: 'volcano', seed: 3, slots: [{ ai: true, diff: 'easy', ally: 0, fac: 'jpn', row: 0 }, { ai: true, diff: 'easy', ally: 1, fac: 'chn', row: 1 }] }); return G.opts.map; } catch (e) { return 'ERR ' + e.message; } });

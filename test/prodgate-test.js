@@ -4,10 +4,10 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), root = path.join(__dirname, '..');
 let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail++; };
 const src = fs.readFileSync(path.join(root, 'js/prodgate.js'), 'utf8');
-function run(url, native) {
+function run(url, native, qa) {
   const u = new URL(url); let bar = u.search + u.hash;
   const win = { location: { hostname: u.hostname, pathname: u.pathname, search: u.search, hash: u.hash }, history: { replaceState: (a, b, to) => { bar = to.replace(u.pathname, ''); win.location.search = to.includes('?') ? '?' + to.split('?')[1].split('#')[0] : ''; } } };
-  if (native) win.Capacitor = { isNativePlatform: () => true };
+  if (native) win.Capacitor = { isNativePlatform: () => true }; if (qa) win.__IF_QA = true;
   vm.runInNewContext(src, { window: win, URLSearchParams, Set, Array, Object }); return { prod: win.IF_PROD, q: new URLSearchParams(win.location.search) };
 }
 const LIVE = 'https://ironforgecreategm.github.io/iron-front/index.html';
@@ -21,6 +21,10 @@ const BAD = 'unlock=1&unlock=0&relays=wss://evil.example&mqtt=x&trackers=y&turn=
   ok([...r.q.keys()].length === 0, 'live site: strategies other than relay, odd motion values, analytics=1 / sentry=1 are dropped'); }
 { const r = run('capacitor://localhost/index.html?' + BAD + '&room=ZZZZZ', true);
   ok(r.prod === true && [...r.q.keys()].join(',') === 'room', 'App Store app: everything but room stripped (left: ' + [...r.q.keys()].join(',') + ')'); }
+{ const r = run('capacitor://localhost/index.html?' + BAD, true, true); ok(r.prod === false && r.q.getAll('unlock').includes('0') && r.q.get('home') === 'online' && r.q.get('dbg') === '1', 'test-harness app stub (window.__IF_QA set by an init script): QA flags kept, IF_PROD off'); }
+{ const r = run(LIVE + '?' + BAD, true, true); ok(r.prod === true && [...r.q.keys()].length === 0, 'live site ignores window.__IF_QA (native stub or not): still stripped'); }
+{ const r = run(LIVE + '?' + BAD, false, true); ok(r.prod === true && [...r.q.keys()].length === 0, 'live site web + window.__IF_QA: still stripped'); }
+{ const r = run('capacitor://localhost/index.html?__IF_QA=1&IF_QA=1&qa=1&unlock=0', true); ok(r.prod === true && [...r.q.keys()].length === 0, 'App Store app: no URL parameter turns the QA harness on'); }
 for (const base of ['http://localhost:8765/index.html', 'http://127.0.0.1:8000/index.html', 'file:///x/index.html']) { const r = run(base + '?unlock=0&relays=a&dbg=1&ff=5', false);
   ok(r.prod === false && r.q.get('unlock') === '0' && r.q.get('relays') === 'a' && r.q.get('dbg') === '1' && r.q.get('ff') === '5', base.split(':')[0] + ' ' + new URL(base).hostname + ': QA flags untouched'); }
 { const r = run('https://ironforgecreategm.github.io/iron-front/', false); ok(r.prod === true && [...r.q.keys()].length === 0, 'live site: plain URL untouched'); }

@@ -6,7 +6,7 @@ const root = path.resolve(__dirname, '..'), PORT = 8760 + Math.floor(Math.random
   let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail++; };
   const srv = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: root, stdio: 'ignore' }); await new Promise(r => setTimeout(r, 1200));
   const br = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'] });
-  const CAP = `window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: { Browser: { open: o => { (window.__bo = window.__bo || []).push(o.url); return Promise.resolve(); } } } };`;
+  const CAP = `window.__IF_QA = true; window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: { Browser: { open: o => { (window.__bo = window.__bo || []).push(o.url); return Promise.resolve(); } } } };`;
   async function lobby(app, vp) {
     const ctx = await br.newContext({ viewport: vp || { width: 1280, height: 800 } }), pg = await ctx.newPage(), pops = [], errs = []; ctx.on('page', p => pops.push(p)); pg.on('pageerror', e => errs.push(e.message));
     if (app) await pg.addInitScript(CAP); await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, rt => rt.fulfill({ status: 200, contentType: 'text/html', body: '<p>external</p>' }));
