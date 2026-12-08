@@ -1,3 +1,7 @@
+## SHIPPED Tue Dec 8 nightly: v7.9.37 Audit fix 3/8 LIVE — see NIGHTLY-LOG
+Map Builder is out of the App Store bundle (build-www strips it, check-www enforces) and the localStorage unlock bypass is closed (key-derived device token). Live main = d50b6da + log commit. Re-open the private key link once on each device.
+- NEXT: Audit fix 4/8 (audit4 4b227f9, v7.9.38) is NOT ready: its gate g4 failed on app-mode tests (appfeel "app ?appfeel=0: off", contrast "iphone-app", report-lobby app part waits for #hostBtn) — likely js/prodgate.js strips the QA query params in simulated app mode. Rebase it on the new main, keep QA flags when the test harness is detected (or adjust the tests), run the full test/gate.sh, ship only on GATE PASS. Then fix 5/8 slow-connection load time.
+
 ## SHIPPED Sat Nov 14 evening: v7.9.8 online auto-reconnect — see NIGHTLY-LOG
 Room games no longer split when a connection blips: the guest waits on "Reconnecting…" (45 s, with a Stop waiting button), re-opens the room by itself and the host hands the seat back with a full resync. Also fixed the 20 s freeze right after a rejoin. Held: host migration for private rooms. Tests: test/recon-test.js, test/recon-browser-test.js.
 
