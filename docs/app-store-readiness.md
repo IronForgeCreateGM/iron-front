@@ -1,7 +1,7 @@
 # Iron Front — App Store readiness checklist (iPhone + iPad + Mac, one universal app)
 
 Kept by the nightly runs. Ranked: top of "Left" = next thing to do. Seller: **MBEP Productions LLC** (being formed).
-Last updated: v7.9.37, Tue Dec 8, 2026. Full how-to: APP-STORE.md (has uncommitted IAP edits — leave them).
+Last updated: v7.9.38 (live), Wed Dec 9, 2026. Audit fix 4/8 live; next: Audit fix 5/8 slow-connection load time (~50 s at 400 kbps). Full how-to: APP-STORE.md (has uncommitted IAP edits — leave them).
 
 ## Done
 - [x] Game runs fully offline (three.js vendored, no CDN); `npm run check:www` checks the app bundle is self-contained (v7.7.2).
@@ -200,7 +200,8 @@ Last updated: v7.9.37, Tue Dec 8, 2026. Full how-to: APP-STORE.md (has uncommitt
 15. **Security audit fix queue** (`/workspace/reddit-checklist/iron-front-audit.md`, one per night): ~~1 privacy relay wording~~ DONE v7.9.35; ~~2 support/report email MBEPproductions@gmail.com~~ DONE v7.9.36 (support page, privacy policy, in-lobby report panel ✉ Email a report with the room code prefilled, review notes);
     ~~3 Map Builder out of the app bundle + close the localStorage unlock bypass~~ DONE v7.9.37 (scripts/build-www.js drops the button, the key gate and the editor UI from www/, check-www fails if any piece is left; the web gate stores a key-derived device token and only SHA-256(token) is in the code, so a hand-written localStorage value no longer unlocks; mapbuilder-test checks both constants; re-open the private key link once on each device you use it on);
     ~~4 URL overrides/debug flags off in production~~ DONE v7.9.38 (js/prodgate.js is the first script: on the live site and in the app it strips every query parameter except room, name, key, v, motion=reduce|full, analytics=0, sentry=0 and strategies=relay before anything reads it; invite links carry only ?room= (+ &strategies=relay for Hide my IP); ?unlock= is ignored in production, so the web stays fully unlocked and the app stays gated; localhost / file:// keep every QA flag; test/prodgate-test.js in the gate, check-www requires prodgate.js first);
-    left: 5 slow-connection load time,
+    (fix 4 LIVE Wed Dec 9, 2026, 12:23 AM PT.)
+    left: **5 slow-connection load time (NEXT: ~50 s to load at 400 kbps; build on a new branch off main)**,
     6 the 17 Math.* calls in sim.js/ai.js (determinism), then the remaining Low items.
 14. ~~Resume a match the system closed in the background~~ DONE v7.9.34 (found on the Dec 4 re-check: iOS ends backgrounded games under memory pressure and the match was lost; first device build: background the app, open a few big apps, come back and resume).
 
