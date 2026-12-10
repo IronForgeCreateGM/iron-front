@@ -19,6 +19,24 @@ function bcTrystero(tag) {
     room.getPeers = () => Object.assign({}, peers); room.leave = () => { if (closed) return; post({ t: 'bye' }); closed = true; clearInterval(iv); ch.close(); };
     setTimeout(() => post({ t: 'hi' }), 30); return room; } };
 }
+// v7.9.39 (audit 5/8, slow connections): the Trystero bundles (~550 KB, a quarter of the first load) no longer block the menu.
+// They load in the background once the page is up, or at once when Host/Join/an invite link needs them; same files, same order.
+const ONL_LIB = ['vendor/trystero-nostr.js', 'vendor/trystero-mqtt.js', 'vendor/trystero-torrent.js'];
+let onlLibP = null, onlLibDone = false, onlLibNext = null;
+function onlLoadLib() {
+  if (onlLibP) return onlLibP;
+  if (typeof document === 'undefined' || new URLSearchParams(location.search).get('transport') === 'local' || (window.Trystero && window.Trystero.nostr)) { onlLibDone = true; return (onlLibP = Promise.resolve()); }
+  const me = document.querySelector('script[src*="js/online.js"]'), v = ((me && me.getAttribute('src')) || '').replace(/^[^?]*/, ''); // same ?v= cache key as the page
+  onlLibP = Promise.all(ONL_LIB.map(src => new Promise(res => { const s = document.createElement('script'); s.src = src + v; s.async = false; s.onload = s.onerror = () => res(); document.head.appendChild(s); })))
+    .then(() => { onlLibDone = true; });
+  return onlLibP;
+}
+function onlLibWait(again) { // true = the network library is still loading; `again` runs once it is in (or failed -> the normal error)
+  if (onlLibDone || onlAvailable()) return false;
+  onlLibNext = again; onlStatus('<span class="dim">Loading online play…</span>');
+  onlLoadLib().then(() => { const f = onlLibNext; onlLibNext = null; if (f) f(); });
+  return true;
+}
 function onlAvailable() { if (new URLSearchParams(location.search).get('transport') === 'local') { window.Trystero = window.__bcT || (window.__bcT = { nostr: bcTrystero('n:'), mqtt: bcTrystero('m:') }); /* two fake strategies exercise the multi-strategy join */ } return typeof window !== 'undefined' && window.Trystero && Object.keys(window.Trystero).length > 0; }
 // v7.6.3: fresh WebSocket relay strategy per room (js/relay.js). ?relay=0 turns it off; ?strategies=relay forces relay-only.
 function onlEnsureRelay() { const q = new URLSearchParams(location.search); if (q.get('transport') === 'local' || q.get('relay') === '0' || typeof relayTrystero !== 'function' || !window.Trystero) return; window.Trystero.relay = relayTrystero(); }
@@ -209,6 +227,7 @@ function onlShowPanel(on) {
 }
 // ---- host ----
 function onlHost(keep) {
+  if (onlLibWait(() => onlHost(keep))) return;
   if (!onlAvailable()) { onlError('Online play unavailable (the network library failed to load). Reload the page; if it keeps happening, disable ad-blockers for this site.', false); return; }
   onlVersionCheck(); ONL.host = true; ONL.ready = false; ONL.name = onlName(); const code = keep || onlCode(); onlJoinRoom(code);
   onlPrepHostSlots();
@@ -297,6 +316,7 @@ function onlStartHost() {
 }
 // ---- client ----
 function onlJoin(code) {
+  if (onlLibWait(() => onlJoin(code))) return;
   if (!onlAvailable()) { onlError('Online play unavailable (the network library failed to load). Reload the page; if it keeps happening, disable ad-blockers for this site.', false); return; }
   onlVersionCheck(); code = onlParseCode(code); if (!code) { onlError('Type the 5-letter room code (or paste the invite link) first.', false); return; }
   ONL.host = false; ONL.ready = false; ONL.name = onlName(); onlJoinRoom(code); onlShowPanel(true); onlHostStartVisible(false); onlSetReady(false, true); onlShowCode(code);
@@ -367,4 +387,5 @@ function onlInitUI() {
   document.getElementById('chatIn').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim() && ONL.room && (typeof chatEnabled !== 'function' || chatEnabled())) { const m = onlChatClean(e.target.value.trim().slice(0, 140)); e.target.value = ''; if (ONL.host) { onlChatLine(ONL.name + ': ' + m, ONL.name); ONL.acts.chat({ m, n: ONL.name }); } else ONL.acts.chat({ m }); } e.stopPropagation(); };
   if (typeof chatInitUi === 'function') chatInitUi();
   const code = new URLSearchParams(location.search).get('room'); if (code) { document.getElementById('joinCode').value = code; setTimeout(() => onlJoin(code), 50); }
+  const pre = () => setTimeout(onlLoadLib, 1500); if (document.readyState === 'complete') pre(); else window.addEventListener('load', pre, { once: true }); // v7.9.39: background load after the page is up
 }

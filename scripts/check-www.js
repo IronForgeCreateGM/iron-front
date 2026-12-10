@@ -50,6 +50,9 @@ if (!/src="js\/main\.js[^"]*"><\/script>\s*<script src="js\/resume\.js/.test(htm
   if (!/function mbUnlocked\(\) \{ return false; \}/.test(ed) || !/function cmGet\(/.test(ed)) errs.push('App Store bundle: js/editor.js must keep cmGet and a locked mbUnlocked()'); }
 { const first = html.match(/<script[^>]*src="([^"]+)"/); // audit fix 4/8 (v7.9.38): URL overrides / debug flags are off in the app
   if (!first || !/^js\/prodgate\.js/.test(first[1]) || !fs.existsSync(path.join(www, 'js/prodgate.js'))) errs.push('index.html must load js/prodgate.js as its first script (no ?unlock= / ?relays= / debug flags in the app, v7.9.38)'); }
+{ const on = fs.existsSync(path.join(www, 'js/online.js')) ? fs.readFileSync(path.join(www, 'js/online.js'), 'utf8') : ''; // audit fix 5/8 (v7.9.39): slow-connection load
+  if (/<script[^>]*src="vendor\/trystero-/.test(html)) errs.push('index.html must not load vendor/trystero-*.js up front (js/online.js loads them after the page is up, v7.9.39)');
+  for (const f of ['trystero-nostr.js', 'trystero-mqtt.js', 'trystero-torrent.js']) if (!on.includes("'vendor/" + f + "'") || !fs.existsSync(path.join(www, 'vendor', f))) errs.push('js/online.js must lazy-load vendor/' + f + ' and www/vendor must have it (v7.9.39)'); }
 warn.forEach(w => console.log('NOTE ' + w));
 console.log(`www/: ${n} files, ${(bytes / 1048576).toFixed(1)} MB, ${refs.length} references checked, version ${pkg}`);
 console.log(errs.length ? 'CHECK-WWW FAIL\n' + errs.join('\n') : 'CHECK-WWW OK'); process.exit(errs.length ? 1 : 0);
