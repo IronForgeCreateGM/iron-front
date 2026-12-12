@@ -828,7 +828,7 @@ function airReady80(u) { const w = W[UT[u.t].wpn]; if (!w || (u.ammo || 0) <= 0)
 function airFlank80(P, S, hq, tg, knownB, aaAt) { // waypoint past the far side of the enemy base (opposite our HQ), then probe nearby angles / side flanks for the weakest AA
   const teamB = knownB.filter(b => b.team === tg.team && b.hp > 0); let ecx = tg.x, ecy = tg.y;
   if (teamB.length) { ecx = 0; ecy = 0; for (const b of teamB) { ecx += b.x; ecy += b.y; } ecx /= teamB.length; ecy /= teamB.length; }
-  const backA = Math.atan2(ecy - hq.y, ecx - hq.x); let best = null, bs = 1e9;
+  const backA = dmath(G.dm && !P.dmOff).atan2(ecy - hq.y, ecx - hq.x); let best = null, bs = 1e9;
   const tryA = (a, extra) => { const wp = { x: Math.max(2, Math.min(MW - 2, ecx + dcos(a) * 24)), y: Math.max(2, Math.min(MH - 2, ecy + dsin(a) * 24)) }; let s = extra || 0;
     for (let j = 0; j <= 6; j++) { const t = j / 6; s += aaAt(hq.x + (wp.x - hq.x) * t, hq.y + (wp.y - hq.y) * t); s += aaAt(wp.x + (tg.x - wp.x) * t, wp.y + (tg.y - wp.y) * t); }
     if (S.lastRaidA != null && Math.abs(a - S.lastRaidA) < 0.5) s += 2; if (s < bs) { bs = s; best = { wp, a }; } };
@@ -992,7 +992,7 @@ function score71(P, S, t) { // value per credit vs the remembered enemy mix (off
   off /= A.cost; const surv = A.hp / A.cost / Math.max(1e-5, inc);
   let sc = off * Math.sqrt(surv);
   if (S.siege && A.w && A.w.ground) sc *= 1 + 0.6 * (DMG[A.w.type].bldg || 0) * (A.w.rng >= 7 ? 1.6 : 1); // tower-heavy enemy: long-range anti-structure
-  if (!SIOFF.pe) { const pw = Math.max(0, Math.min(1, (popOf(P.team) - 35) / 45)); if (pw) sc *= Math.pow(Math.max(0.1, A.cost / 700), 0.6 * pw); } // pro supply efficiency: near max, value per pop slot matters
+  if (!SIOFF.pe) { const pw = Math.max(0, Math.min(1, (popOf(P.team) - 35) / 45)); if (pw) sc *= dmath(G.dm && !P.dmOff).pow(Math.max(0.1, A.cost / 700), 0.6 * pw); } // pro supply efficiency: near max, value per pop slot matters
   return sc; }
 // deterministic deficit production: target shares from counter scores + guaranteed special / AA / siege shares
 function produce71(P, S, cat, myCnt, noJet) {
@@ -1141,8 +1141,8 @@ function micro71(P, S, units) {
 const isV76 = P => !!(P && DIFF[P.diff] && DIFF[P.diff].v76 && !SIOFF.v76);
 function hold76(P, amt) { const r = Math.max(0, Math.min(P.cr, amt)); P.cr -= r; P._rv = (P._rv || 0) + r; } // keep money in the bank for this think step (returned by aiThink)
 function engSpot76(P, eng, foes) { // a legal Command Center spot next to one of my engineers, away from visible enemies
-  let best = null, bs = 1e9;
-  for (const u of eng) for (let r = 1; r <= 7; r++) for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, x = Math.round(u.x - 1.5 + Math.cos(a) * r), y = Math.round(u.y - 1.5 + Math.sin(a) * r);
+  let best = null, bs = 1e9; const DM = dmath(G.dm && !P.dmOff); // v7.9.40 audit fix 6/8
+  for (const u of eng) for (let r = 1; r <= 7; r++) for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, x = Math.round(u.x - 1.5 + DM.cos(a) * r), y = Math.round(u.y - 1.5 + DM.sin(a) * r);
     if (!canPlace('cc', P.team, x, y)) continue; let s = r; for (const f of foes) if (f.kind === 'u' && UT[f.t].wpn) { const d = dhypot(f.x - x - 1.5, f.y - y - 1.5); if (d < 12) s += (12 - d) * 3; } if (s < bs) { bs = s; best = [x, y]; } }
   return best; }
 function pre76(P, S, D, me, cnt, hq, foes, knownB) {

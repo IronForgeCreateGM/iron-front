@@ -196,3 +196,24 @@ function datan2(y, x) {
   if (x < 0) r = D_PI - r; return y < 0 ? -r : r;
 }
 function dhypot(x, y) { return Math.sqrt(x * x + y * y); }
+// v7.9.40 (audit fix 6/8): deterministic ln/exp/pow (only + - * /, exact power-of-two scaling) so sim/ai never call Math.pow/exp/log
+const D_LN2 = 0.6931471805599453;
+function dln(x) { // x > 0
+  if (!(x > 0)) return x === 0 ? -Infinity : NaN; let k = 0;
+  while (x > 1.4142135623730951) { x *= 0.5; k++; } while (x < 0.7071067811865476) { x *= 2; k--; }
+  const z = (x - 1) / (x + 1), z2 = z * z; let r = 0, t = z; for (let n = 1; n < 40; n += 2) { r += t / n; t *= z2; }
+  return 2 * r + k * D_LN2;
+}
+function dexp(x) {
+  if (x > 709) return Infinity; if (x < -745) return 0;
+  const k = Math.round(x / D_LN2), r = x - k * D_LN2; let s = 1, t = 1; for (let n = 1; n < 24; n++) { t = t * r / n; s += t; }
+  let m = k; while (m > 0) { s *= 2; m--; } while (m < 0) { s *= 0.5; m++; } return s;
+}
+function dpow(b, e) { if (e === 0) return 1; if (b === 0) return e > 0 ? 0 : Infinity; return dexp(e * dln(b)); } // b > 0
+// v7.9.40: sim/ai pick their trig through dmath(G.dm): new games (dm=1) get the deterministic helpers above; games recorded before
+// v7.9.40 (dm=0) keep the engine Math.* functions they were recorded with, so old replays and resumes still replay tick-for-tick.
+const DM_DET = { sin: dsin, cos: dcos, atan2: datan2, hypot: dhypot, pow: dpow };
+const DM_LEGACY = { sin: Math.sin, cos: Math.cos, atan2: Math.atan2, hypot: Math.hypot, pow: Math.pow }; // pre-v7.9.40 replays only
+function dmath(on) { return on ? DM_DET : DM_LEGACY; }
+// v7.9.40: pre-game input only (a fresh map seed when the caller gives none); never called while the simulation runs
+function freshSeed() { return ((Math.random() * 1e9) | 0) || 1; }

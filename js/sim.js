@@ -28,7 +28,7 @@ function seatPlan(map, rows, ns) { // rows: [{ row, ally }] (active lobby rows, 
 }
 const seatLabel = (map, n, k) => SEAT_ORDER[seatMap(map, n)].indexOf(k) + 1; // G.starts index -> spot number shown in the preview
 function newGame(opts) {
-  opts = Object.assign({ seed: (Math.random() * 1e9) | 0, diff: 'normal', aiTeams: [1], fog: true }, opts || {});
+  opts = Object.assign({ seed: freshSeed(), diff: 'normal', aiTeams: [1], fog: true }, opts || {});
   const R = mkRng(opts.seed);
   if ((opts.mode === 'endless' || opts.map === 'endless') && typeof endlessSlots === 'function') { opts.map = 'endless'; opts.mode = 'endless'; if (!(opts.slots || []).some(s => s.horde)) opts.slots = endlessSlots(opts.slots); } // v7.0 Endless: defenders (ally 0) + the Horde (ally 1)
   // slots: [{ ai, diff, ally, fac, start }]; default 1v1 from legacy opts
@@ -44,7 +44,7 @@ function newGame(opts) {
   else if (HG) { const pool = { 0: [0, 1, 2, 3, 4, 5, 6, 7], 1: [2, 3, 4, 5, 6, 7, 0, 1] }, taken = new Set(); slots.forEach(sl => { sl.start = (pool[sl.ally ? 1 : 0]).find(k => !taken.has(k)); taken.add(sl.start); }); } // v6.0: Team A takes the valley seats 1-2, Team B the six warlord bases
   else { const taken = new Set(); slots.forEach(sl => { if (sl.start == null || sl.start < 0 || sl.start > 7 || taken.has(sl.start)) sl.start = null; else taken.add(sl.start); });
     slots.forEach(sl => { if (sl.start == null) { sl.start = (slots.length > 6 ? (sl.ally ? [3, 1, 5, 7, 2, 0, 4, 6] : [0, 2, 4, 6, 1, 3, 5, 7]) : (sl.ally ? [3, 1, 5, 2, 0, 4] : [0, 2, 4, 1, 3, 5])).find(k => !taken.has(k)); taken.add(sl.start); } }); }
-  G = { R, opts, r76: opts.r76 !== 0, nt: opts.nt !== 0, m7: opts.m7 === 0 || opts.nt === 0 ? 0 : opts.m7 == null ? 2 : opts.m7 | 0, f79: opts.f79 | 0, /* v7.7.9 AI: warheads fire, smarter recall, France GC fortress (0 = off for old replays) */ f80: opts.f80 | 0, /* v7.8.8 AI: idle air-stack flank strike + Grand Cannon nuke punish (0 = off for old replays) */ f81: opts.f81 | 0, /* v7.9.2 AI: gather the late-game air wing as one package (keep CAP if home is under air threat); bank gas for Titans vs Grand Cannons and push when they weaken */ f82: opts.f82 | 0, /* v7.9.25 AI: attack groups score enemy buildings by value (economy first) over distance + tower cover (0 = off for old replays) */ /* level: 1 = v7.6.6 m7 a-d, 2 = + m7e/f + amove resume (v7.6.7), 3 = + m7g (built in v7.6.8 but OFF by default: even vs v7.6.7 in 20 seat games) */ tick: 0, time: 0, ents: [], projs: [], events: [], nid: 1, over: null, bver: 1, blockVer: 0, block: null,
+  G = { R, opts, r76: opts.r76 !== 0, nt: opts.nt !== 0, m7: opts.m7 === 0 || opts.nt === 0 ? 0 : opts.m7 == null ? 2 : opts.m7 | 0, f79: opts.f79 | 0, /* v7.7.9 AI: warheads fire, smarter recall, France GC fortress (0 = off for old replays) */ f80: opts.f80 | 0, /* v7.8.8 AI: idle air-stack flank strike + Grand Cannon nuke punish (0 = off for old replays) */ f81: opts.f81 | 0, /* v7.9.2 AI: gather the late-game air wing as one package (keep CAP if home is under air threat); bank gas for Titans vs Grand Cannons and push when they weaken */ f82: opts.f82 | 0, dm: opts.dm | 0, /* v7.9.40 audit fix 6/8: 1 = Razorwheel map + Hard AI use the deterministic dsin/dcos/datan2/dhypot/dpow helpers instead of Math.* (0 = old Math.* path for old replays) */ /* v7.9.25 AI: attack groups score enemy buildings by value (economy first) over distance + tower cover (0 = off for old replays) */ /* level: 1 = v7.6.6 m7 a-d, 2 = + m7e/f + amove resume (v7.6.7), 3 = + m7g (built in v7.6.8 but OFF by default: even vs v7.6.7 in 20 seat games) */ tick: 0, time: 0, ents: [], projs: [], events: [], nid: 1, over: null, bver: 1, blockVer: 0, block: null,
     map: new Uint8Array(MW * MH), ore: new Float32Array(MW * MH), elev: new Float32Array(MW * MH), rich: new Uint8Array(MW * MH), bridge: new Uint8Array(MW * MH), forest: new Uint8Array(MW * MH), lvl: new Float32Array(MW * MH), tier: new Uint8Array(MW * MH), lava: new Uint8Array(MW * MH), ice: new Uint8Array(MW * MH),
     visT: [], seenT: [], oreVer: 0, idDirty: true, players: [], hist: [] };
   G.dens = new Uint8Array(MW * MH);
@@ -270,7 +270,7 @@ function genCustom(R) {
 // ring road for neighbor wars, eight spoke lanes into a contested hub (rich ore + gas + derricks).
 // Rock wedges between spokes force multi-lane fights — no single turtle choke. Unique vs volcano/frost/hellgate/classic.
 function genRazorwheel(R) {
-  const N = MW * MH, M = MW / 2;
+  const N = MW * MH, M = MW / 2; const { sin: Msin, cos: Mcos, atan2: Matan2, hypot: Mhypot } = dmath(G.dm); // v7.9.40 audit fix 6/8 (dm=0: old replays)
   const nz = (() => { const s = 7, w = Math.ceil(MW / s) + 2, g = []; for (let i = 0; i < w * w * 3; i++) g.push(R()); const sm = t => t * t * (3 - 2 * t);
     return (x, y, o) => { x /= s; y /= s; const xi = Math.floor(x), yi = Math.floor(y), fx = sm(x - xi), fy = sm(y - yi), v = (a, b) => g[(o * w * w + b * w + a) % g.length];
       return (v(xi, yi) * (1 - fx) + v(xi + 1, yi) * fx) * (1 - fy) + (v(xi, yi + 1) * (1 - fx) + v(xi + 1, yi + 1) * fx) * fy; }; })();
@@ -288,12 +288,12 @@ function genRazorwheel(R) {
   // 8 compass starts on a ring (spot 1 = NW-ish, then clockwise). v7.8.4: diagonals further out for build room; cardinals nudged out too.
   const bases = [];
   for (let k = 0; k < 8; k++) { const a = -Math.PI * 3 / 4 + k * Math.PI / 4, rim = (k % 2 === 0) ? 42.5 : 40;
-    bases.push([M + Math.cos(a) * rim, M + Math.sin(a) * rim, a, rim]); }
+    bases.push([M + Mcos(a) * rim, M + Msin(a) * rim, a, rim]); }
   G.starts = bases.map(([x, y]) => [x, y]);
   // rock wedges between spokes (leave spoke gaps + outer ring + hub open)
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-    const dx = x + 0.5 - M, dy = y + 0.5 - M, d = Math.hypot(dx, dy); if (d < 11 || d > 47) continue;
-    let ang = Math.atan2(dy, dx); // -pi..pi
+    const dx = x + 0.5 - M, dy = y + 0.5 - M, d = Mhypot(dx, dy); if (d < 11 || d > 47) continue;
+    let ang = Matan2(dy, dx); // -pi..pi
     // distance to nearest spoke angle (bases point inward)
     let best = 99; for (let k = 0; k < 8; k++) { const sa = bases[k][2] + Math.PI; let da = Math.abs(((ang - sa + Math.PI * 3) % (Math.PI * 2)) - Math.PI); best = Math.min(best, da); }
     // wedge fills mid-angles; width grows with radius
@@ -302,15 +302,15 @@ function genRazorwheel(R) {
   // outer ring road (neighbor wars) + clear spoke lanes into the hub
   for (let k = 0; k < 8; k++) {
     const a0 = bases[k][2], a1 = bases[(k + 1) % 8][2], r0 = bases[k][3], r1 = bases[(k + 1) % 8][3];
-    const steps = 32; for (let s = 0; s <= steps; s++) { let a = a0 + (a1 - a0) * s / steps; if (a1 < a0) a = a0 + (a1 + Math.PI * 2 - a0) * s / steps; const rr = r0 + (r1 - r0) * s / steps; clearC(M + Math.cos(a) * rr, M + Math.sin(a) * rr, 2.4); }
-    path([[bases[k][0], bases[k][1]], [M + Math.cos(a0 + Math.PI) * 2, M + Math.sin(a0 + Math.PI) * 2]], 2.0, i => { G.map[i] = 0; G.forest[i] = 0; });
+    const steps = 32; for (let s = 0; s <= steps; s++) { let a = a0 + (a1 - a0) * s / steps; if (a1 < a0) a = a0 + (a1 + Math.PI * 2 - a0) * s / steps; const rr = r0 + (r1 - r0) * s / steps; clearC(M + Mcos(a) * rr, M + Msin(a) * rr, 2.4); }
+    path([[bases[k][0], bases[k][1]], [M + Mcos(a0 + Math.PI) * 2, M + Msin(a0 + Math.PI) * 2]], 2.0, i => { G.map[i] = 0; G.forest[i] = 0; });
   }
   // hub plaza: raised contested crater with rich mid
   each(M, M, 12.5, (i, d) => { G.map[i] = 0; G.forest[i] = 0; G.lvl[i] = Math.max(G.lvl[i], d < 7 ? 1 : Math.max(0, 1 - (d - 7) / 5.5)); });
   // shallow rock lip around hub with 8 spoke gates already cleared
   for (let a = 0; a < Math.PI * 2; a += 0.04) {
     let nearSpoke = false; for (let k = 0; k < 8; k++) { const sa = bases[k][2] + Math.PI; let da = Math.abs(((a - sa + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (da < 0.28) nearSpoke = true; }
-    if (nearSpoke) continue; rockC(M + Math.cos(a) * 12.2, M + Math.sin(a) * 12.2, 0.85);
+    if (nearSpoke) continue; rockC(M + Mcos(a) * 12.2, M + Msin(a) * 12.2, 0.85);
   }
   // base pads + personal ore/gas
   for (let k = 0; k < 8; k++) {
@@ -318,15 +318,15 @@ function genRazorwheel(R) {
     // plateau pad
     each(bx, by, 9.5, (i, d) => { G.map[i] = 0; G.forest[i] = 0; G.ore[i] = 0; G.lvl[i] = Math.max(G.lvl[i], d < 7 ? 1 : Math.max(0, 1 - (d - 7) / 3)); });
     // two ramps: inward (to spoke) + tangential (to ring)
-    clearC(bx + Math.cos(inward) * 8, by + Math.sin(inward) * 8, 2.2);
-    clearC(bx + Math.cos(a + Math.PI / 2) * 8, by + Math.sin(a + Math.PI / 2) * 8, 2.0);
-    clearC(bx + Math.cos(a - Math.PI / 2) * 8, by + Math.sin(a - Math.PI / 2) * 8, 2.0);
-    fieldC(bx + Math.cos(outward) * 6.2, by + Math.sin(outward) * 6.2, 1.9);
-    fieldC(bx + Math.cos(a + 0.9) * 5.6, by + Math.sin(a + 0.9) * 5.6, 1.6);
-    vent(Math.floor(bx + Math.cos(a - 0.7) * 4.8), Math.floor(by + Math.sin(a - 0.7) * 4.8));
+    clearC(bx + Mcos(inward) * 8, by + Msin(inward) * 8, 2.2);
+    clearC(bx + Mcos(a + Math.PI / 2) * 8, by + Msin(a + Math.PI / 2) * 8, 2.0);
+    clearC(bx + Mcos(a - Math.PI / 2) * 8, by + Msin(a - Math.PI / 2) * 8, 2.0);
+    fieldC(bx + Mcos(outward) * 6.2, by + Msin(outward) * 6.2, 1.9);
+    fieldC(bx + Mcos(a + 0.9) * 5.6, by + Msin(a + 0.9) * 5.6, 1.6);
+    vent(Math.floor(bx + Mcos(a - 0.7) * 4.8), Math.floor(by + Msin(a - 0.7) * 4.8));
     G.sites.push({ x: bx, y: by, k: 'main' });
     // natural expansion between this base and the next, on the ring
-    const aMid = a + Math.PI / 8, ex = M + Math.cos(aMid) * 30, ey = M + Math.sin(aMid) * 30;
+    const aMid = a + Math.PI / 8, ex = M + Mcos(aMid) * 30, ey = M + Msin(aMid) * 30;
     clearC(ex, ey, 5.5); fieldC(ex, ey, 1.7); vent(Math.floor(ex + 2), Math.floor(ey)); G.sites.push({ x: ex, y: ey, k: 'nat' });
   }
   // contested hub resources
