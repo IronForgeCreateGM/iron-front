@@ -1,7 +1,7 @@
 # Iron Front — App Store readiness checklist (iPhone + iPad + Mac, one universal app)
 
 Kept by the nightly runs. Ranked: top of "Left" = next thing to do. Seller: **MBEP Productions LLC** (being formed).
-Last updated: v7.9.38 (live), Wed Dec 9, 2026. Audit fix 4/8 live; next: Audit fix 5/8 slow-connection load time (~50 s at 400 kbps). Full how-to: APP-STORE.md (has uncommitted IAP edits — leave them).
+Last updated: v7.9.39 (live), Sat Dec 12, 2026. Audit fix 5/8 live; next: Audit fix 6/8 the 17 Math.* calls in sim.js/ai.js (determinism). Full how-to: APP-STORE.md (has uncommitted IAP edits — leave them).
 
 ## Done
 - [x] Game runs fully offline (three.js vendored, no CDN); `npm run check:www` checks the app bundle is self-contained (v7.7.2).
@@ -201,8 +201,8 @@ Last updated: v7.9.38 (live), Wed Dec 9, 2026. Audit fix 4/8 live; next: Audit f
     ~~3 Map Builder out of the app bundle + close the localStorage unlock bypass~~ DONE v7.9.37 (scripts/build-www.js drops the button, the key gate and the editor UI from www/, check-www fails if any piece is left; the web gate stores a key-derived device token and only SHA-256(token) is in the code, so a hand-written localStorage value no longer unlocks; mapbuilder-test checks both constants; re-open the private key link once on each device you use it on);
     ~~4 URL overrides/debug flags off in production~~ DONE v7.9.38 (js/prodgate.js is the first script: on the live site and in the app it strips every query parameter except room, name, key, v, motion=reduce|full, analytics=0, sentry=0 and strategies=relay before anything reads it; invite links carry only ?room= (+ &strategies=relay for Hide my IP); ?unlock= is ignored in production, so the web stays fully unlocked and the app stays gated; localhost / file:// keep every QA flag; test/prodgate-test.js in the gate, check-www requires prodgate.js first);
     (fix 4 LIVE Wed Dec 9, 2026, 12:23 AM PT.)
-    left: **5 slow-connection load time (NEXT: ~50 s to load at 400 kbps; build on a new branch off main)**,
-    6 the 17 Math.* calls in sim.js/ai.js (determinism), then the remaining Low items.
+    ~~5 slow-connection load time~~ DONE v7.9.39 (the Trystero bundles, ~550 KB, are no longer up-front <script> tags; js/online.js loads them in the background after the page is up, or at once on Host/Join/?room= with a "Loading online play…" status; test/lazylib-test.js + check-www guard it. 400 kbps / 400 ms, 390 px phone, clean cache: live gzip 16.4 s -> 12.8 s (750 -> 574 KB), local uncompressed 50.3 s -> 39.4 s; LIVE Sat Dec 12, 2026, 12:19 AM PT).
+    left: **6 the 17 Math.* calls in sim.js/ai.js (determinism; NEXT, needs replay version flags so old replays still replay)**, then the remaining Low items (7, 8).
 14. ~~Resume a match the system closed in the background~~ DONE v7.9.34 (found on the Dec 4 re-check: iOS ends backgrounded games under memory pressure and the match was lost; first device build: background the app, open a few big apps, come back and resume).
 
 All unblocked readiness items are done (item 2 parked on purpose; re-checked Dec 3 and found + did item 13; Dec 4 found + did item 14). Known test flake: mobile-play-test "card tap -> ready" can fail under heavy gate load (live 08a73d4 too); passes alone. Accessibility labels now Yes: Dark Interface, Differentiate Without Color Alone, Sufficient Contrast, Reduced Motion; still honestly No: VoiceOver, Voice Control, Larger Text (bigger jobs, not planned). Also re-checked Nov 28: offline play, iPhone 224 maps, hidden-tab host, onboarding/settings were already done; the ipad-portrait "768x1024 placing: ✓ not visible" failure is a test timing flake (the ✓ is shown on the next drawn frame, which under gate load can take >600 ms), not a game bug. Next nightly: re-check for any new unblocked App Store item; otherwise the older queue (4c HARD AI math, 5a infantry remodel, 5b map polish, 6 lighter AI testing, 7 ai71 flaky tests).
