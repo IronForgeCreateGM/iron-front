@@ -57,6 +57,7 @@ Headless: `node test/sim-test.js`; Chrome: `google-chrome --headless=new --use-a
 - Transport interface: `{ send(type, data, toPeer?), on(type, cb(data, fromPeer)), onLeave(cb(peer)) }`. `js/online.js` adapts Trystero rooms (actions: lobby/hello/ready/pref/chat/start/kick/in/turn/hash/desync). The node test supplies an in-memory laggy transport.
 - **Rules for sim code:**
   - Use `dsin/dcos/datan2/dhypot`, never Math.sin/cos/atan2/hypot/pow/exp.
+  - v7.9.40: `dpow/dexp/dln` for powers/logs; old Math.* paths only via `dmath(G.dm)` (dm=0 = replays recorded before v7.9.40). `test/detmath-test.js` (in the gate) fails on any Math.random/sin/cos/atan2/hypot/pow/exp/log call in sim.js/ai.js.
   - Never use Math.random or Date in sim/ai.
   - UI code must not mutate entities or consume `G.R`. Predict with pure helpers (`canEnqueue`, `canPlace`, `canUpgrade`) and issue commands.
 - `ME` (data.js) = local player index for UI/render (`G.vis = G.visT[ME]`). Sim decisions never depend on ME, except the `G.over` string; the over tick itself is alliance-based, so it's identical on all peers.
