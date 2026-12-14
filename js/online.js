@@ -140,6 +140,11 @@ function onlVersionCheck() { if (typeof fetch !== 'function' || location.protoco
     if (!j || !j.v || j.v === NET_VERSION || document.getElementById('verBanner')) return; const b = document.createElement('div'); b.id = 'verBanner';
     b.innerHTML = `🔄 A newer version of Iron Front (<b>${j.v}</b>) is available — you have ${NET_VERSION}. Online games need both players on the same version. <button id="verReload">Reload now</button> <button id="verX">✕</button>`;
     document.body.appendChild(b); document.getElementById('verReload').onclick = () => onlHardReload(); document.getElementById('verX').onclick = () => b.remove(); }).catch(() => {}); }
+// v7.9.41 (audit 7/8, Q11): a persistent notice (separate from the status line, which later messages overwrite) while the device reports it is offline and the online panel is open.
+function onlOfflineNote() { const st = document.getElementById('onStatus'); if (!st || !st.parentNode) return; let n = document.getElementById('onOffline');
+  const off = typeof navigator !== 'undefined' && navigator.onLine === false && new URLSearchParams(location.search).get('transport') !== 'local';
+  if (!n) { if (!off) return; n = document.createElement('div'); n.id = 'onOffline'; n.setAttribute('role', 'status'); n.style.cssText = 'color:#ffb74d;font-size:13px;margin:4px 0'; n.textContent = '⚠ You appear to be offline — online play needs an internet connection. Reconnect to Wi-Fi or mobile data, then press Retry or Host/Join again.'; st.parentNode.insertBefore(n, st); }
+  n.style.display = off ? '' : 'none'; }
 function onlStatus(t) { const e = document.getElementById('onStatus'); if (e) e.innerHTML = t; }
 function onlChatLine(t, from) { // v7.9.11: lines go through js/chatsafe.js (word filter, per-player mute, chat on/off)
   if (typeof chatAddLine === 'function') { chatAddLine(t, from); return; }
@@ -222,6 +227,7 @@ function onlShowPanel(on) {
   const su = document.getElementById('setup'); if (su) su.classList.toggle('onlineOn', !!on);
   const box = document.getElementById('onBox'); if (box) box.classList.toggle('inRoom', !!on);
   const jc = document.getElementById('joinCode'); if (jc) jc.disabled = on;
+  onlOfflineNote();
   if (!on) { onlDockReadyBar(false); onlShowCode(''); onlHostStartVisible(false); onlResetReadyBtn(); }
   else { onlDockReadyBar(true); const rb = document.getElementById('readyBtn'); if (rb) rb.style.display = ''; }
 }
@@ -377,6 +383,7 @@ function onlInitUI() {
   const hi = document.getElementById('hideIp'); if (hi) { hi.checked = onlHideIP(); hi.onchange = () => { try { localStorage.setItem('if_hideip', hi.checked ? '1' : '0'); } catch (e) {} }; }
   document.getElementById('hostBtn').onclick = () => onlHost();
   document.getElementById('joinBtn').onclick = () => onlJoin(document.getElementById('joinCode').value);
+  window.addEventListener('offline', onlOfflineNote); window.addEventListener('online', onlOfflineNote);
   const jc = document.getElementById('joinCode'); if (jc) jc.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('joinBtn').click(); } });
   document.getElementById('readyBtn').onclick = () => onlSetReady(!ONL.ready);
   const os = document.getElementById('onStartBtn'); if (os) os.onclick = () => { const sb = document.getElementById('startBtn'); if (sb) sb.click(); };

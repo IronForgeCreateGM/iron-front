@@ -16,7 +16,7 @@ PORT=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print
 HB=; if [ -n "$HBF" ]; then ( while sleep 240; do date > "$HBF"; done ) & HB=$!; fi
 S=$G/sum.txt; echo "GATE start $(date) sha=$(git rev-parse --short HEAD) base=$(git -C "$base" rev-parse --short HEAD)" > $S
 NODE_T="units-test detmath-test prodgate-test appstore-meta-test appstore-shots-meta-test chatsafe-test namesafe-test net-test netsec-test lobby-ready-test replay-test"
-BR_T="render-stability lazylib resume block teamshape contrast motion gpuloss appfeel appweb howto setup-layout hud-short ipad-portrait report-lobby extlinks privacy chatsafe-browser mobile-play mobile replay ui7 flags fogkeys mapgate unlock apppause v7914-mobile-perf"
+BR_T="render-stability lazylib offline resume block teamshape contrast motion gpuloss appfeel appweb howto setup-layout hud-short ipad-portrait report-lobby extlinks privacy chatsafe-browser mobile-play mobile replay ui7 flags fogkeys mapgate unlock apppause v7914-mobile-perf"
 PIDS=()
 for x in base wt; do ( src=$([ $x = base ] && echo "$base" || echo "$d")
   for k in det73-test det74-test spawn-det; do timeout 1200 node "$d/test/$k.js" "$src" > "$G/det/$k-$x.log" 2>&1; echo "$k-$x exit=$?" >> $S; done ) & PIDS+=($!); done

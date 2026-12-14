@@ -54,6 +54,7 @@ Headless: `node test/sim-test.js`; Chrome: `google-chrome --headless=new --use-a
   - `NET` holds the lockstep state. `issue()` and `begin(transport, {host, me, humans, peerTeam, hostPeer})`.
   - `ready()` is true when a turn exists for `G.tick + 1`. `tick()` sends my input for t+DELAY, executes the turn's commands, then `stepGame()`, and hashes every 30 ticks.
   - The host collects `inputs[t][team]`, finalizes once every non-dropped human has sent, and broadcasts `turn`.
+- **Vendored libraries (v7.9.41, audit S11):** `vendor/trystero-{nostr,mqtt,torrent}.js` = Trystero **0.26** (per the v5.9.2 commit b4acca1 that vendored them; esbuild IIFE bundles, the patch number is not embedded in the files; `vendor/trystero-mqtt.js` bundles mqtt.js 5.16.1; npm latest at the time of writing is 0.27.0). `vendor/three.min.js` = three.js r149. Dev tools are pinned by the committed `package-lock.json` (`npm audit`: 0 vulnerabilities on Dec 14, 2026).
 - Transport interface: `{ send(type, data, toPeer?), on(type, cb(data, fromPeer)), onLeave(cb(peer)) }`. `js/online.js` adapts Trystero rooms (actions: lobby/hello/ready/pref/chat/start/kick/in/turn/hash/desync). The node test supplies an in-memory laggy transport.
 - **Rules for sim code:**
   - Use `dsin/dcos/datan2/dhypot`, never Math.sin/cos/atan2/hypot/pow/exp.
