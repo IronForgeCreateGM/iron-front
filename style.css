@@ -436,3 +436,10 @@ body.mobile #onPeers .onPeer .onBlock{min-height:44px;font-size:14px;padding:6px
 #resumeFill{height:100%;width:0;background:linear-gradient(90deg,#3d7bd6,#5fb0ff)}
 #resumePct{color:#dce8f5;font-variant-numeric:tabular-nums}
 #resumePanel button{min-height:44px;min-width:120px}
+
+/* v7.9.42 (audit 8/8) slow-connection loading notice: hidden for the first 3 s, then fades in while scripts still load; hidden for good once js/main.js sets html.ifReady */
+#loadInd{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:200;display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:22px;background:rgba(8,14,22,.92);border:1px solid #2a3a4e;color:#d8e2ec;font:600 15px/1.2 system-ui,sans-serif;pointer-events:none;white-space:nowrap;opacity:0;animation:ldIn .4s 3s forwards}
+#loadInd .ldSpin{width:16px;height:16px;border-radius:50%;border:3px solid #2a3a4e;border-top-color:#6cb6ff;animation:ldSpin .9s linear infinite}
+html.ifReady #loadInd{display:none}
+@keyframes ldIn{to{opacity:1}}@keyframes ldSpin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#loadInd .ldSpin{animation:none}}
