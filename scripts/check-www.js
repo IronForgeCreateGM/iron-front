@@ -57,7 +57,7 @@ if (!/src="js\/main\.js[^"]*"><\/script>\s*<script src="js\/resume\.js/.test(htm
   for (const f of ['index.html', 'privacy.html', 'support.html']) { const p = path.join(www, f), t = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '', i = t.indexOf('http-equiv="Content-Security-Policy"'), sc = t.indexOf('<script');
     if (i < 0 || (sc >= 0 && sc < i) || !/script-src 'self'/.test(t) || !/object-src 'none'/.test(t)) errs.push(f + ": needs the meta Content-Security-Policy (script-src 'self' ...; object-src 'none') before any script (v7.9.42)"); }
   if (/<script(?![^>]*\bsrc=)[^>]*>/.test(html) || /<[a-z][^>]*\son[a-z]+\s*=/i.test(html)) errs.push('index.html: no inline <script> or on*= handlers (the CSP blocks them, v7.9.42)');
-  if (!html.includes('id="loadInd"')) errs.push('index.html: slow-connection loading notice #loadInd missing (v7.9.42)'); }
+  if (!html.includes('id="loadInd"') || !/src="js\/prodgate\.js[^"]*"><\/script>\s*<script src="js\/loadind\.js/.test(html) || !fs.existsSync(path.join(www, 'js/loadind.js'))) errs.push('index.html: slow-connection loading notice #loadInd + js/loadind.js (second script) missing (v7.9.42)'); }
 warn.forEach(w => console.log('NOTE ' + w));
 console.log(`www/: ${n} files, ${(bytes / 1048576).toFixed(1)} MB, ${refs.length} references checked, version ${pkg}`);
 console.log(errs.length ? 'CHECK-WWW FAIL\n' + errs.join('\n') : 'CHECK-WWW OK'); process.exit(errs.length ? 1 : 0);

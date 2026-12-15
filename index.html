@@ -3,7 +3,7 @@
 <title>Iron Front</title>
 <link rel="stylesheet" href="style.css?v=7.9.42">
 </head><body>
-<!-- v7.9.42 (audit 8/8): slow-connection loading notice, CSS only: fades in after 3 s if the game scripts are still loading; js/main.js adds html.ifReady at DOMContentLoaded to hide it -->
+<!-- v7.9.42 (audit 8/8): slow-connection loading notice: js/loadind.js shows it (html.ifSlow) if the game scripts are still loading after 3 s; html.ifReady at DOMContentLoaded hides it -->
 <div id="loadInd" role="status" aria-live="polite"><span class="ldSpin" aria-hidden="true"></span><span>Loading game… slow connection, hang on</span></div>
 <div id="app">
   <div id="view"><canvas id="ov"></canvas><div id="msg"></div><div id="fps"></div>
@@ -134,6 +134,7 @@
 <div id="end" class="screen" style="display:none"><div class="panel"><h1 id="endTitle"></h1><div id="endRun" style="display:none"></div><p id="endStats"></p><button id="saveRepBtn">💾 Save replay</button> <button class="quitBtn big">Play again</button></div></div>
 <pre id="err"></pre>
 <script src="js/prodgate.js?v=7.9.42"></script>
+<script src="js/loadind.js?v=7.9.42"></script>
 <script src="js/extlinks.js?v=7.9.42"></script>
 <script src="js/appfeel.js?v=7.9.42"></script>
 <script src="js/motion.js?v=7.9.42"></script>

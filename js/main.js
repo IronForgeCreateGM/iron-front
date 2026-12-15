@@ -217,7 +217,7 @@ function saveReplay() { const s = replayFile(); if (!s) { uiMsg && uiMsg('No rep
 function loadReplay(d) { if (!d || d.game !== 'ironfront' || !d.slots) { alert('Not an Iron Front replay file'); return; } audioInit && audioInit();
   startGame(d.diff || 'normal', { replay: d, r76: d.r76 ? 1 : 0, nt: d.nt ? 1 : 0, m7: d.m7 | 0, f79: d.f79 | 0, f80: d.f80 | 0, f81: d.f81 | 0, f82: d.f82 | 0, dm: d.dm | 0, seed: d.seed, map: d.map, cmap: d.cmap, peace: d.peace, fog: d.fog, me: d.me || 0, slots: d.slots.map((s, i) => Object.assign({}, s, { local: i === (d.me || 0) && !s.ai })) }); }
 // v7.9.42 (audit 8/8): the page has a Content-Security-Policy (no inline scripts or onclick= handlers), so the two Settings buttons are wired
-// here; html.ifReady hides the CSS-only slow-connection loading notice (#loadInd) once every game script has run.
+// here; html.ifReady (also set by js/loadind.js) hides the slow-connection loading notice (#loadInd).
 window.addEventListener('DOMContentLoaded', () => { document.documentElement.classList.add('ifReady');
   for (const id of ['homeSetBtn', 'pauseSetBtn']) { const b = document.getElementById(id); if (b) b.addEventListener('click', () => openSettings(true)); } });
 window.addEventListener('DOMContentLoaded', () => {
