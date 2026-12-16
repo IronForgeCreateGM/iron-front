@@ -64,9 +64,11 @@ Free to play with USA, Russia, Germany and France on Iron Crossroads and Frostli
 - **Data collection:** "No, we do not collect data from this app." The App Store app never loads Sentry or PostHog
   (both skip `window.Capacitor` native), purchases are handled by Apple, and Game Center data is handled by Apple.
 - **Tracking:** No. Privacy manifest: `ios-plugin/PrivacyInfo.xcprivacy` (copy into `ios/App/App/` and add to the App target).
-- **Online relays (audit fix 1/8, v7.9.35):** private-room online play may pass the player name, chat and game commands through public
-  third-party relay servers (MQTT brokers) in real time when a direct connection fails or "Hide my IP" is on, unencrypted; the privacy policy
-  says so plainly. We do not operate or store anything on them, so the answer stays "Data Not Collected" (Apple: data only transmitted to
+- **Online relays (audit fix 1/8, v7.9.35; encrypted since v7.9.43):** private-room online play may pass the player name, chat and game commands
+  through public third-party relay servers (MQTT brokers) in real time when a direct connection fails or "Hide my IP" is on. Since v7.9.43 these
+  messages are AES-GCM encrypted end to end with a key derived from the room code (the relay channel name is derived too, so the brokers see
+  neither the code nor the content); anyone who knows or guesses the room code could still read them, and the relays still see IP addresses.
+  The privacy policy says so plainly. We do not operate or store anything on them, so the answer stays "Data Not Collected" (Apple: data only transmitted to
   service a request in real time is not "collected"); Nicholas to confirm when filling in App Store Connect.
 - **Third-party SDKs in the app:** Capacitor (ships its own privacy manifest), three.js and Trystero (JavaScript, no data collection).
 
@@ -129,7 +131,8 @@ Connect Help "Age ratings values and definitions" and the App Store Connect rele
 - **Answer:** the app uses only **exempt** encryption → `ITSAppUsesNonExemptEncryption` = **NO** (already in `ios-plugin/Info-additions.plist`,
   so App Store Connect and TestFlight stop asking on every upload).
 - **Why:** all encryption is the system's own, inside WebKit: HTTPS/WSS to the multiplayer relays, WebRTC (DTLS) between players, and
-  WebCrypto (AES-GCM/signatures in the bundled Trystero library) to protect and sign the room handshake. Standard algorithms only, no
+  WebCrypto (AES-GCM/signatures in the bundled Trystero library) to protect and sign the room handshake, and (v7.9.43) WebCrypto AES-GCM +
+  PBKDF2 in js/relay.js to encrypt relayed lobby/game messages with a room-code key — still only the system's WebCrypto API, no crypto code of our own. Standard algorithms only, no
   custom crypto, and the app's main purpose is a game, not security or secure messaging. No CCATS / documentation upload expected.
 - **France:** the app is not a secure-storage/secure-messaging/security product, so no French declaration is expected.
 - This is MBEP Productions LLC's own call under US export rules (Apple's "Overview of export compliance"); if in doubt, answer the
@@ -166,7 +169,7 @@ Display → Reduce motion on the Mac) and check the title screen stands still an
 ## App Review notes (draft)
 > Iron Front is a real-time strategy game. No login is required. Single-player Skirmish, Endless and Watch modes work fully offline.
 > Online play is optional: "Play Online" hosts a private room with a code (peer-to-peer WebRTC; if a direct connection fails or "Hide my IP" is on,
-> chat and game commands pass through public third-party MQTT relay servers, unencrypted, as the privacy policy says), and "Quick Match" uses Game Center.
+> chat and game commands pass through public third-party MQTT relay servers, encrypted by the game with a key made from the room code, as the privacy policy says), and "Quick Match" uses Game Center.
 > To test the in-app purchase: tap Brazil, Iran, China or Japan in the country picker (or a locked map) to open the Full Unlock sheet;
 > Settings → Restore purchases restores it. The app collects no data.
 > Lobby chat (private rooms only) is off by default; players turn it on with 💬. Offensive words are masked, 🔇 mutes a player,

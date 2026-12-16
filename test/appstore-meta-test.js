@@ -24,7 +24,12 @@ if (!priv.includes('MBEP Productions LLC')) errs.push('privacy.html must name MB
 if (!priv.includes('support.html')) errs.push('privacy.html should link the support page');
 // audit fix 1/8 (v7.9.35): the policy must not claim commands always go directly between devices; it must say relayed chat/commands are unencrypted
 if (/go directly between the players/.test(priv) || /used only to connect/.test(priv)) errs.push('privacy.html still claims online traffic is always direct');
-if (!/relay servers/.test(priv) || !/not encrypted/.test(priv) || !/Hide my IP/.test(priv)) errs.push('privacy.html must say relayed chat and commands (incl. Hide my IP) are not encrypted');
+// readiness item 16 (v7.9.43): relayed messages are now encrypted with a room-code key; the policy must say so AND say its limit (anyone with the code)
+if (!/relay servers/.test(priv) || !/Hide my IP/.test(priv)) errs.push('privacy.html must describe the relay servers and Hide my IP');
+if (/not encrypted by the game/.test(priv)) errs.push('privacy.html still says relayed messages are not encrypted (they are since v7.9.43)');
+if (!/encrypts these relayed messages end to end/.test(priv) || !/key made from the room code/.test(priv) || !/anyone who knows the room code/.test(priv) || !/still see your IP address/.test(priv)) errs.push('privacy.html must say relayed messages are encrypted with a room-code key, who can still read them, and that relays still see the IP');
+{ const rl = rd('js/relay.js'); if (!/relaySeal\(K, str\)/.test(rl) || !/AES-GCM/.test(rl) || !/'ironfront\/e1\/' \+ r\.topic/.test(rl)) errs.push('js/relay.js must seal every relayed message (AES-GCM) on the derived ironfront/e1/<topic> channel'); }
+const idxH = rd('index.html'); if (/relay servers, not encrypted/.test(idxH)) errs.push('Hide my IP tooltip still says not encrypted');
 if (!sup.includes('github.com/IronForgeCreateGM/iron-front/issues') || !sup.includes('privacy.html')) errs.push('support.html needs the issues link and privacy link');
 if (!/Restore purchases/.test(sup)) errs.push('support.html should explain Restore purchases');
 // audit fix 2/8 (v7.9.36): a published support/report email (Apple guideline 1.2 contact info) on the support page, the privacy policy and the report panel
