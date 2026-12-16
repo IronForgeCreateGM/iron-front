@@ -30,10 +30,32 @@ function mqttWs(url, onMsg, onState) { // minimal MQTT 3.1.1 client over WebSock
   open();
   return { subscribe, publish, isUp: () => up, close() { closed = true; stopKa(); try { send(new Uint8Array([0xe0, 0])); ws && ws.close(); } catch (e) {} } };
 }
-function relayTrystero(brokers) {
+// v7.9.43 (readiness item 16): relay payload encryption. Everything this strategy publishes is AES-GCM encrypted end to end with a key
+// derived from the room code (PBKDF2-SHA-256, 100k rounds, WebCrypto); the MQTT topic is a second, unrelated part of the same derivation,
+// so the brokers see neither the room code nor any name, chat or command. Anyone who knows (or guesses) the room code can still read it,
+// like anyone with the code can join the room. Pre-v7.9.43 clients used the plain 'ironfront/<appId>/room-CODE/' topic, so old and new
+// relay clients simply never meet (no plaintext is ever sent or accepted); over direct WebRTC the hello version check still names the mismatch.
+const RELAY_KDF_ITER = 100000, RELAY_KDF_SALT = 'iron-front relay e1', relayKeyCache = new Map();
+const relaySubtle = () => (typeof crypto !== 'undefined' && crypto.subtle ? crypto.subtle : null);
+function relayKeys(appId, roomId) {
+  const id = appId + '|' + roomId; if (relayKeyCache.has(id)) return relayKeyCache.get(id);
+  const p = (async () => { const S = relaySubtle(), te = new TextEncoder(); if (!S) throw new Error('relay: WebCrypto unavailable (needs https, localhost or the app)');
+    const pw = await S.importKey('raw', te.encode(id), 'PBKDF2', false, ['deriveBits']);
+    const bits = new Uint8Array(await S.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: te.encode(RELAY_KDF_SALT), iterations: RELAY_KDF_ITER }, pw, 384));
+    const key = await S.importKey('raw', bits.slice(0, 32), 'AES-GCM', false, ['encrypt', 'decrypt']);
+    return { key, topic: Array.from(bits.slice(32, 48), b => b.toString(16).padStart(2, '0')).join('') }; })();
+  relayKeyCache.set(id, p); p.catch(() => relayKeyCache.delete(id)); return p;
+}
+const relayB64e = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+async function relaySeal(key, str) { const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await relaySubtle().encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(str)));
+  const u = new Uint8Array(12 + ct.length); u.set(iv); u.set(ct, 12); return 'E1' + relayB64e(u); }
+async function relayOpen(key, s) { if (typeof s !== 'string' || s.slice(0, 2) !== 'E1' || s.length > 4e6) return null;
+  try { const u = Uint8Array.from(atob(s.slice(2)), c => c.charCodeAt(0)); if (u.length < 29) return null; return new TextDecoder().decode(await relaySubtle().decrypt({ name: 'AES-GCM', iv: u.subarray(0, 12) }, key, u.subarray(12))); } catch (e) { return null; } }
+function relayTrystero(brokers, connect) { // connect: optional (url, onMsg, onState) -> mqttWs-like client (node tests use an in-memory bus)
   const selfId = Math.random().toString(36).slice(2, 12);
   return { selfId, brokers: brokers || RELAY_BROKERS, state: {}, joinRoom(conf, roomId) {
-    const self = this, base = 'ironfront/' + (conf.appId || 'if') + '/' + roomId + '/', acts = {}, peers = {}, room = { onPeerJoin: null, onPeerLeave: null };
+    const self = this, acts = {}, peers = {}, room = { onPeerJoin: null, onPeerLeave: null };
+    let base = null, K = null, byeC = null, outQ = Promise.resolve(), inQ = Promise.resolve(); const seen = new Set(); // seen: IVs already handled (each sealed message goes to every broker)
     let closed = false, seq = 0, active = !(conf.startDelay > 0);
     // Reliable, ordered delivery on top of QoS-0 MQTT (lockstep needs it, like a WebRTC data channel):
     // each message stream (broadcast '*' or 'p' = to one peer) is numbered; receivers deliver in order, buffer gaps and NACK them; senders keep the last 2000.
@@ -49,7 +71,7 @@ function relayTrystero(brokers) {
       st.pend.set(m.s, m); if (!st.timer) { if (!st.gapT) st.gapT = Date.now(); st.timer = setTimeout(() => nack(st), 300); } };
     const onMsg = (topic, s) => { if (closed || !active) return; let m; try { m = JSON.parse(s); } catch (e) { return; } if (!m || m.f === selfId || (m.to && m.to !== selfId)) return;
       if (m.t === 'bye') { if (peers[m.f]) { delete peers[m.f]; room.onPeerLeave && room.onPeerLeave(m.f); } return; }
-      if (m.t === 'nack') { const o = out[m.k === '*' ? '*' : m.f]; if (o) for (const i of (m.l || []).slice(0, 300)) { const r = o.buf.get(i); if (r) pub(base + 'p/' + m.f, r); } return; }
+      if (m.t === 'nack') { const o = out[m.k === '*' ? '*' : m.f]; if (o) for (const i of (m.l || []).slice(0, 300)) { const r = o.buf.get(i); if (r) pub('p/' + m.f, r); } return; }
       if (m.s != null) { onSeq(m); return; }
       if (m.w != null && !inS[m.f + '|*']) inS[m.f + '|*'] = { f: m.f, k: '*', exp: m.w + 1, pend: new Map(), timer: null, gapT: 0 };
       // tail-loss detection: hb/hi carry the sender's latest seq for '*' (w) and for its stream to us (pw[selfId])
@@ -58,19 +80,26 @@ function relayTrystero(brokers) {
       if (m.t === 'hb' || m.t === 'hi') { tail('*', m.w); tail('p', m.pw && m.pw[selfId]); }
       const isNew = !peers[m.f]; peers[m.f] = Date.now(); if (isNew && room.onPeerJoin) room.onPeerJoin(m.f);
       if (m.t === 'hi') post({ t: 'hb', to: m.f }); };
-    const cons = self.brokers.map(u => mqttWs(u, onMsg, st => { self.state[u] = st; if (st === 'up' && active && !closed) post({ t: 'hi' }); }));
-    cons.forEach(c => { c.subscribe(base + 'all'); c.subscribe(base + 'p/' + selfId); });
-    const pub = (t, str) => { let ok = false; for (const c of cons) ok = c.publish(t, str) || ok; return ok; };
-    const post = m => { if (closed && m.t !== 'bye') return; m.f = selfId; m.i = ++seq; if (m.t === 'hi' || m.t === 'hb') { m.w = out['*'] ? out['*'].n : 0; m.pw = {}; for (const k in out) if (k !== '*') m.pw[k] = out[k].n; } if (m.t === 'msg') { const k = m.to ? m.to : '*', o = stream(k); m.k = m.to ? 'p' : '*'; m.s = ++o.n; const str = JSON.stringify(m); o.buf.set(m.s, str); if (o.buf.size > 2000) o.buf.delete(o.buf.keys().next().value); return pub(base + (m.to ? 'p/' + m.to : 'all'), str); }
-      return pub(base + (m.to ? 'p/' + m.to : 'all'), JSON.stringify(m)); };
-    const go = () => { if (closed) return; active = true; post({ t: 'hi' }); };
+    // incoming: decrypt in arrival order; anything that is not sealed with this room's key is dropped
+    const onRaw = (topic, s) => { if (closed || !active || !K || typeof s !== 'string') return; const iv = s.slice(0, 18); if (seen.has(iv)) return;
+      inQ = inQ.then(() => (seen.has(iv) ? null : relayOpen(K, s))).then(p => { if (p == null || closed) return; seen.add(iv); if (seen.size > 6000) seen.delete(seen.values().next().value); onMsg(topic, p); }, () => {}); };
+    const cons = self.brokers.map(u => (connect || mqttWs)(u, onRaw, st => { self.state[u] = st; if (st === 'up' && active && !closed && K) post({ t: 'hi' }); }));
+    const pubRaw = (suf, c) => { let ok = false; if (base) for (const x of cons) ok = x.publish(base + suf, c) || ok; return ok; };
+    // outgoing: sealed in order (one queue), published to every broker; returns at once (true if a broker is up)
+    const pub = (suf, str) => { outQ = outQ.then(() => ready).then(() => (K ? relaySeal(K, str).then(c => { pubRaw(suf, c); }) : null)).catch(e => console.warn('relay seal', e)); return cons.some(c => c.isUp()); };
+    const ready = relayKeys(conf.appId || 'if', roomId).then(r => { if (closed) return; K = r.key; base = 'ironfront/e1/' + r.topic + '/'; cons.forEach(c => { c.subscribe(base + 'all'); c.subscribe(base + 'p/' + selfId); });
+      relaySeal(K, JSON.stringify({ t: 'bye', f: selfId, i: 0 })).then(c => { byeC = c; }); // pre-sealed so pagehide/leave can send it synchronously
+      if (active && cons.some(c => c.isUp())) post({ t: 'hi' }); }, e => { console.warn('relay strategy off:', e.message); room.keyError = e.message; });
+    const post = m => { if (closed && m.t !== 'bye') return; m.f = selfId; m.i = ++seq; if (m.t === 'hi' || m.t === 'hb') { m.w = out['*'] ? out['*'].n : 0; m.pw = {}; for (const k in out) if (k !== '*') m.pw[k] = out[k].n; } if (m.t === 'msg') { const k = m.to ? m.to : '*', o = stream(k); m.k = m.to ? 'p' : '*'; m.s = ++o.n; const str = JSON.stringify(m); o.buf.set(m.s, str); if (o.buf.size > 2000) o.buf.delete(o.buf.keys().next().value); return pub(m.to ? 'p/' + m.to : 'all', str); }
+      return pub(m.to ? 'p/' + m.to : 'all', JSON.stringify(m)); };
+    const go = () => { if (closed) return; active = true; if (K) post({ t: 'hi' }); };
     if (!active) setTimeout(go, conf.startDelay);
     const iv = relayTick(() => { if (closed || !active) return; post({ t: 'hb' }); for (const p in peers) if (Date.now() - peers[p] > 12000) { delete peers[p]; room.onPeerLeave && room.onPeerLeave(p); } }, 2000);
-    if (typeof addEventListener === 'function') addEventListener('pagehide', () => { if (!closed && active) post({ t: 'bye' }); });
+    if (typeof addEventListener === 'function') addEventListener('pagehide', () => { if (!closed && active && byeC) pubRaw('all', byeC); });
     room.makeAction = n => (acts[n] = { onMessage: null, send: (d, o) => post({ t: 'msg', n, d, to: o && o.target }) });
     room.getPeers = () => Object.assign({}, peers); room.brokersUp = () => cons.filter(c => c.isUp()).length;
     room.activate = go; room.isActive = () => active;
-    room.leave = () => { if (closed) return; if (active) post({ t: 'bye' }); closed = true; iv.stop(); for (const k in inS) clearTimeout(inS[k].timer); setTimeout(() => cons.forEach(c => c.close()), 200); };
+    room.leave = () => { if (closed) return; if (active && byeC) pubRaw('all', byeC); closed = true; iv.stop(); for (const k in inS) clearTimeout(inS[k].timer); setTimeout(() => cons.forEach(c => c.close()), 200); };
     return room; } };
 }
-if (typeof module !== 'undefined') module.exports = { mqttWs, relayTrystero, RELAY_BROKERS };
+if (typeof module !== 'undefined') module.exports = { mqttWs, relayTrystero, RELAY_BROKERS, relayKeys, relaySeal, relayOpen, RELAY_KDF_ITER };
