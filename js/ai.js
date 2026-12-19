@@ -1188,6 +1188,7 @@ function silo76(P, S, cnt, inc) { // pros build the launcher once tech + a secon
     }
     return hasBuilt(P.team, 'tech') && (cnt.silo || 0) < 2 && ((cnt.cc || 0) >= 1 || (cnt.silo || 0) >= 1 || G.time > 360); // v7.8.8: 1-2 Warhead Launchers when a Grand Cannon fortress is stalling the push
   }
+  if (f83On(P, 'sl83') && (cnt.silo || 0) === 1 && G.time > 600 && hasBuilt(P.team, 'tech') && popOf(P.team) >= POP_CAP - 6 && P.cr > 30000 && P.gas >= BT.silo.gas + MIS.heavy.gas) return true; // v7.9.44 max-pop spend sink: a second launcher for a huge bank
   return G.time > (DIFF[P.diff].nick ? 330 : 420) && !(cnt.silo || 0) && hasBuilt(P.team, 'tech') && ((cnt.cc || 0) >= 1 || DIFF[P.diff].nick) && inc > 120 && P.gas >= BT.silo.gas; }
 function mass76(P, f, R) { let v = 0; for (const o of P.aiS.vis76) if (dhypot(o.x - f.x, o.y - f.y) < R) v += UT[o.t].cost * (o.hp / o.mhp); return v; }
 function friendly76(P, x, y, R) { let v = 0; for (const e of G.ents) if (!foe(e.team, P.team) && e.hp > 0 && (e.kind === 'u' || e.kind === 'b') && dhypot(e.x - x, e.y - y) < R + 1.5) v += e.kind === 'b' ? BT[e.t].cost : UT[e.t].cost; return v; }
@@ -1202,7 +1203,9 @@ function wh76run(P, S, D, me, foes, knownB, intruders, silos, W9) {
   const sm3B = knownB.filter(b => (b.t === 'hq' || b.t === 'cc') && b.sm3 && b.hp > 0), cover = (x, y) => sm3B.filter(b => dhypot(b.x - x, b.y - y) < SM3.r + 3).length;
   S.vis76 = foes.filter(f => f.kind === 'u' && UT[f.t].wpn && !isAir(f));
   const gcs = stuckGC80(P, S, knownB);
+  const F83 = !gcs && f83On(P, 'sl83'); // v7.9.44: silo utility AI (Grand Cannon fortress games keep the f80/f81 Titan logic)
   for (const s of silos) {
+    if (F83) { silo83(P, S, s, knownB, foes); continue; }
     if (!s.mis && !s.mq) { // build: Titan for bases when the gas is there; a quick Viper when my base is hit; Hydra if the Titan is far off
       if (s.emptyT == null) s.emptyT = G.time; const wait = G.time - s.emptyT;
       if (gcs && f81On(P, 'gc81')) { if (P.gas >= MIS.heavy.gas && P.cr >= MIS.heavy.cost + 300 && siloBuild(s, 'heavy')) s.emptyT = null; continue; } // v7.9.2: wait for a Titan — a Viper cannot reach the far cannon line
@@ -1289,6 +1292,49 @@ function pg76(P, V6) { return V6 && !SIOFF.pg76 && !G.end && peaceEnd76() >= 300
 const f79On = (P, k) => !!G.f79 && isV76(P) && !SIOFF.f79 && !P.f79Off && !(k && SIOFF[k]); // v7.7.9 AI rules (warheads wh79, recall rc79, France fortress gc79); off for old replays
 const f80On = (P, k) => !!G.f80 && isV76(P) && !SIOFF.f80 && !P.f80Off && !(k && SIOFF[k]); // v7.8.8 AI rules (idle air flank air80, Grand Cannon nuke punish gc80); off for old replays
 const f81On = (P, k) => !!G.f81 && isV76(P) && !SIOFF.f81 && !P.f81Off && !(k && SIOFF[k]); // v7.9.2 AI rules (air wing gather air81, GC Titan bank + push-on-weaken gc81); off for old replays
+const f83On = (P, k) => !!G.f83 && isV76(P) && !SIOFF.f83 && !P.f83Off && !(k && SIOFF[k]); // v7.9.44 4c-math: Hard silo utility AI (range-aware load sl83, utility targeting, no-deadlock fallback); off for old replays
+// v7.9.44 silo utility (docs/ai-math-plan.md "Silo / superweapon section"), integer values, ties by type order / id.
+const W83 = { hq: 3, cc: 3, silo: 2, refinery: 2, factory: 2, tech: 2, power: 2, airfield: 2 }; // building weight; other defences 3/2, the rest 1
+const MISK83 = ['small', 'cluster', 'heavy'], RAD83 = k => MIS[k].r + (MIS[k].spread || 0);
+function bv83(b) { return Math.floor((BT[b.t].cost || 0) * (W83[b.t] || (BT[b.t].cat === 'def' && b.t !== 'wall' && b.t !== 'gate' ? 1.5 : 1))); }
+function uv83(u) { return Math.floor((UT[u.t].cost || 0) * (u.hp / u.mhp)); }
+function ff83(P, x, y, R) { for (const e of G.ents) if (!foe(e.team, P.team) && e.hp > 0 && !e.dead && (e.kind === 'u' || e.kind === 'b') && !(e.kind === 'u' && isAir(e)) && dhypot(e.x - x, e.y - y) < R + 1.5) return true; return false; }
+function vis83(foes) { return foes.filter(f => f.kind === 'u' && f.hp > 0 && UT[f.t] && UT[f.t].wpn && !isAir(f) && f.t !== 'harv'); }
+function rng83(P, s, knownB) { // range targets of this silo: known enemy buildings, else the nearest living enemy start
+  const kb = knownB.filter(b => b.hp > 0 && BT[b.t] && b.t !== 'wall' && b.t !== 'gate'); if (kb.length) return kb;
+  let best = null, bd = 1e9; for (const Q of G.players) if (foe(Q.team, P.team) && !Q.out) { const st = G.starts[Q.start], d = dhypot(st[0] - s.x, st[1] - s.y); if (d < bd) { bd = d; best = { x: st[0], y: st[1] }; } }
+  return best ? [best] : []; }
+function reach83(s, k, tg) { const r = MIS[k].rng; for (const t of tg) if (dhypot(t.x - s.x, t.y - s.y) <= r) return true; return false; }
+function blast83(x, y, R, knownB, vis) { let v = 0; for (const b of knownB) if (b.hp > 0 && BT[b.t] && dhypot(b.x - x, b.y - y) < R + 1) v += bv83(b);
+  for (const u of vis) if (dhypot(u.x - x, u.y - y) < R) v += uv83(u); return v; }
+function best83(s, k, knownB, vis) { // best blast value this missile type could land from this silo (upper bound, friendly fire ignored)
+  const m = MIS[k], R = RAD83(k); let bv = 0; for (const c of knownB.concat(vis)) { if (dhypot(c.x - s.x, c.y - s.y) > m.rng) continue; const v = blast83(c.x, c.y, R, knownB, vis); if (v > bv) bv = v; } return bv; }
+function load83(P, S, s, knownB, foes) { // range-aware utility load choice over {small, cluster, heavy}
+  const tg = rng83(P, s, knownB), vis = vis83(foes), can = {};
+  for (const k of MISK83) can[k] = reach83(s, k, tg) || vis.some(u => dhypot(u.x - s.x, u.y - s.y) <= MIS[k].rng);
+  const afford = k => P.cr >= MIS[k].cost + 300 && P.gas >= MIS[k].gas + (k === 'heavy' ? 0 : 100);
+  if (s.emptyT == null) s.emptyT = G.time; const wait = G.time - s.emptyT;
+  let bk = null, bu = -1;
+  for (const k of MISK83) { if (!can[k] || !afford(k)) continue;
+    if (k !== 'heavy' && can.heavy && !afford('heavy') && wait < (k === 'cluster' ? 70 : 90) && !(S.underAttack && k === 'small')) continue; // keep saving for a Titan while it is still coming
+    const v = Math.max(best83(s, k, knownB, vis), 1), u = Math.floor(v * 1000 / (MIS[k].cost + 2 * MIS[k].gas));
+    if (u > bu) { bu = u; bk = k; } }
+  // a smaller affordable type that cannot reach anything while heavy can: nothing affordable is chosen -> wait and save for heavy
+  if (bk && siloBuild(s, bk)) { s.emptyT = null; s.readyT = null; } }
+function tgt83(P, S, s, knownB, foes, thr) { // utility targeting: buildings + clumped visible enemy combat units, no friendly fire inside R + 1.5
+  const m = MIS[s.mis], R = RAD83(s.mis), vis = vis83(foes); let best = null, bv = 0, bid = 1e9;
+  for (const c of knownB.filter(b => b.hp > 0 && BT[b.t]).concat(vis)) { if (dhypot(c.x - s.x, c.y - s.y) > m.rng || ff83(P, c.x, c.y, R)) continue;
+    const v = blast83(c.x, c.y, R, knownB, vis); if (v > bv || v === bv && best && (c.id || 0) < bid) { bv = v; best = c; bid = c.id || 0; } }
+  return best && bv > thr ? { c: best, v: bv } : null; }
+function silo83(P, S, s, knownB, foes) {
+  if (!s.mis && !s.mq) { load83(P, S, s, knownB, foes); return; }
+  if (!s.mis || G.time < (s.cdT || 0)) return;
+  if (s.readyT == null) s.readyT = G.time; const held = G.time - s.readyT, late = held > 60, eager = popOf(P.team) >= POP_CAP - 6 && P.cr > 30000;
+  const thr = late || eager ? 400 : 1500;
+  const t = tgt83(P, S, s, knownB, foes, thr); if (!t) return;
+  const pushing = S.grp && S.grp.length > 6, stalled = G.time > 720 && (!(S.grp && S.grp.length) || G.time - (S.lastAttack || 0) > 90);
+  if (!late && !eager && !pushing && !stalled && t.v <= 4000 && held < 30) return; // prefer to land with an active push unless the cluster is very valuable
+  const k = s.mis; if (siloLaunch(s, t.c.x, t.c.y)) { s.readyT = null; s.rd7 = null; G.events.push({ e: 'aiWar', team: P.team, k, f83: 1 }); } }
 const f82On = (P, k) => !!G.f82 && isV76(P) && !SIOFF.f82 && !P.f82Off && !(k && SIOFF[k]); // v7.9.25 AI rules (utility attack targets tg82, target commit band cm82); off for old replays
 // v7.9.25 utility AI (docs/ai-math-plan.md §3): score = type value (+ harvesters it feeds) / (distance + tower cover), integer, ties by id.
 // Tower cover = Lanchester square law on (defence value within reach of the target / my pack value): a big army walks past a turret, a small one avoids a covered target.

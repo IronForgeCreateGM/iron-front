@@ -49,7 +49,7 @@ const IF_RESUME = (() => {
   function start() {
     const d = saved(); if (!d) { refresh(); return false; }
     try { typeof audioInit === 'function' && audioInit(); } catch (e) {}
-    startGame(d.diff || 'normal', { resume: d, r76: d.r76 ? 1 : 0, nt: d.nt ? 1 : 0, m7: d.m7 | 0, f79: d.f79 | 0, f80: d.f80 | 0, f81: d.f81 | 0, f82: d.f82 | 0, dm: d.dm | 0,
+    startGame(d.diff || 'normal', { resume: d, r76: d.r76 ? 1 : 0, nt: d.nt ? 1 : 0, m7: d.m7 | 0, f79: d.f79 | 0, f80: d.f80 | 0, f81: d.f81 | 0, f82: d.f82 | 0, f83: d.f83 | 0, dm: d.dm | 0,
       seed: d.seed, map: d.map, cmap: d.cmap, peace: d.peace, fog: d.fog, me: d.me || 0, mode: d.mode || undefined,
       slots: d.slots.map((s, i) => Object.assign({}, s, { local: i === (d.me || 0) && !s.ai })) });
     return true;
