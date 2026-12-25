@@ -29,7 +29,7 @@ const CAREER = (() => {
   function endHTML() {
     const P = G.players[ME]; if (!P || G.watch) return ''; const r = finish(), S = P.stats, M = P.mvp; let h = '';
     if (!G.end) h += `<div class="eTop">${r && !G.end ? `<div class="eGr g${r.gr}" title="Overall grade">${r.gr}</div>` : ''}<div class="runStats">${card($k(S.dv), 'destroyed')}${card($k(S.lv), 'lost')}${card((S.dv / Math.max(1, S.lv)).toFixed(1) + '×', 'trade')}${card(S.kills, 'kills')}${G.f84 ? card(S.pw, 'powers') : ''}</div></div>`;
-    if (M) h += `<div class="eMvp"><img src="${icon(M.t)}" alt=""><div><small>UNIT OF THE MATCH</small><b>${UT[M.t].n}${M.vet ? ' · ' + VET.n[M.vet] : ''}</b><span>${M.k} kills worth ${$k(M.xp)}</span></div></div>`;
+    if (M) h += `<div class="eMvp"><img src="${icon(M.t)}" alt=""><div><small>UNIT OF THE MATCH</small><b>${UT[M.t].n}${M.vet ? ' · ' + VET.n[M.vet] : ''}</b><span>${M.k} kill${M.k === 1 ? '' : 's'} worth ${$k(M.xp)}</span></div></div>`;
     if (r) { const md = Object.keys(r.md); if (md.length) h += `<div class="eMed">${md.map(k => `<span title="${MEDALS[k][1]}">${MEDALS[k][0]} ${MEDALS[k][1]}${r.md[k] > 1 ? ' ×' + r.md[k] : ''}</span>`).join('')}</div>`;
       const i = r.after, lo = NEED[i], hi = NEED[i + 1] || lo, pc = hi > lo ? Math.min(100, 100 * (r.d.xp - lo) / (hi - lo)) : 100;
       h += `<div class="eCar">${r.after > r.before ? `<div class="newBest">★ PROMOTED: ${RANKS[i].toUpperCase()} ★</div>` : ''}<div class="eRow"><b>${RANKS[i]}</b><span>+${r.xp} XP${r.daily ? ' +100 daily bonus' : ''}${r.d.streak > 1 ? ` · 🔥 ${r.d.streak} wins in a row` : ''}</span><span>${i < NEED.length - 1 ? `${Math.round(r.d.xp)} / ${hi}` : 'top rank'}</span></div><div class="eBar"><i style="width:${pc.toFixed(0)}%"></i></div></div>`; }
