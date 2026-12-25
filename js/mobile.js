@@ -177,7 +177,7 @@ function mobInitTouch() {
     T.mode = null; T.d0 = 0; };
   cv.addEventListener('touchend', end, { passive: false }); cv.addEventListener('touchcancel', end, { passive: false });
   const mm = document.getElementById('minimap');
-  const mmT = e => { if (!MOB.on) return; e.preventDefault(); e.stopPropagation(); const t = e.touches[0] || e.changedTouches[0], r = mm.getBoundingClientRect(); jumpTo((t.clientX - r.left) / r.width * MW, (t.clientY - r.top) / r.height * MH, true); MOB.vel.x = MOB.vel.y = 0; if (typeof DIR !== 'undefined') DIR.auto = false; };
+  const mmT = e => { if (!MOB.on) return; e.preventDefault(); e.stopPropagation(); const t = e.touches[0] || e.changedTouches[0], r = mm.getBoundingClientRect(); if (UI.mode === 'power') { if (e.type === 'touchstart') firePower((t.clientX - r.left) / r.width * MW, (t.clientY - r.top) / r.height * MH); return; } jumpTo((t.clientX - r.left) / r.width * MW, (t.clientY - r.top) / r.height * MH, true); MOB.vel.x = MOB.vel.y = 0; if (typeof DIR !== 'undefined') DIR.auto = false; };
   mm.addEventListener('touchstart', mmT, { passive: false }); mm.addEventListener('touchmove', mmT, { passive: false });
 }
 function mobTap(x, y) {
@@ -191,7 +191,7 @@ function mobTap(x, y) {
     if (MOB.T.lastTapT === t.t && now - MOB.T.lastTap < 380) { setSel(sameTypeOnScreen(t)); uiMsg('👥 All ' + (BT[t.t] || UT[t.t]).n + ' on screen' + (t.kind === 'b' ? (UPG[t.t] ? ' — Upgrade all below' : PRODB.includes(t.t) ? ' — tap ground for a shared rally point' : '') : '')); }
     else if ((t.kind === 'b' || t.cargo) && UI.sel.some(s => s.kind === 'u' && s.team === ME && s !== t && !s.cargo) && (t.cargo || t.t === 'refinery')) { onDown(fake(2)); }
     else setSel([t]);
-    MOB.T.lastTap = now; MOB.T.lastTapT = t.t; sfx('click'); return; }
+    MOB.T.lastTap = now; MOB.T.lastTapT = t.t; sfx(t.kind === 'u' ? unitSnd([t]) : 'click'); return; }
   MOB.T.lastTap = now; MOB.T.lastTapT = null;
   // v6.3.1: with only non-producing buildings (turrets etc.) selected, a ground tap closes the panel instead of doing nothing
   const own = UI.sel.filter(s => s.team === ME && s.hp > 0); if (own.length && own.every(s => s.kind === 'b' && !PRODB.includes(s.t) && s.t !== 'hq')) { setSel([]); return; }

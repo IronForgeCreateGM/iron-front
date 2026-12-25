@@ -1,3 +1,6 @@
+## IN REVIEW Fri Dec 25: v7.10.0 (pull request, replay flag f84): Commander Powers, veterancy, fire on the move, new sound + music, career + Rematch. See NIGHTLY-LOG and NOTES "v7.10.0"
+- After merge, worth doing: tune POWERS costs from real games; let Hard bots spread out or leave a danger ring (left out on purpose: they would dodge almost every strike); online Rematch (Rematch is offline only).
+
 ## SHIPPED Tue Dec 8 nightly: v7.9.37 Audit fix 3/8 LIVE — see NIGHTLY-LOG
 Map Builder is out of the App Store bundle (build-www strips it, check-www enforces) and the localStorage unlock bypass is closed (key-derived device token). Live main = d50b6da + log commit. Re-open the private key link once on each device.
 - NEXT: Audit fix 4/8 (audit4 4b227f9, v7.9.38) is NOT ready: its gate g4 failed on app-mode tests (appfeel "app ?appfeel=0: off", contrast "iphone-app", report-lobby app part waits for #hostBtn) — likely js/prodgate.js strips the QA query params in simulated app mode. Rebase it on the new main, keep QA flags when the test harness is detected (or adjust the tests), run the full test/gate.sh, ship only on GATE PASS. Then fix 5/8 slow-connection load time.

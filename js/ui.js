@@ -12,7 +12,7 @@ const ANN = { last: {}, q: [], t: 0 };
 function announce(txt, key, gap) { if (G.time - (ANN.last[key] ?? -999) < (gap || 10)) return; ANN.last[key] = G.time; ANN.q.push(txt); if (ANN.q.length > 3) ANN.q.shift(); }
 function annFrame(dt) { const el = document.getElementById('announce'); if (!el) return; ANN.t -= dt; if (ANN.t <= 0 && ANN.q.length) { el.textContent = ANN.q.shift(); el.classList.add('on'); ANN.t = 2.6; } else if (ANN.t <= 0.4) el.classList.remove('on'); }
 function uiAlert(ev) {
-  sfx('alert'); UI.pings.push({ x: ev.x, y: ev.y, t: 3 });
+  sfx('alert'); UI.pings.push({ x: ev.x, y: ev.y, t: 3 }); noteEv(ev.x, ev.y);
   UI.alerts.unshift({ txt: ev.harv ? 'Harvester under attack' : 'Under attack', x: ev.x, y: ev.y, t: 8 }); UI.alerts.length = Math.min(UI.alerts.length, 2);
   uiMsg(ev.harv ? 'Our harvester is under attack!' : 'We are under attack!');
 }
@@ -38,13 +38,14 @@ function uiSetup() {
   cv.addEventListener('mouseleave', () => { UI.mouse.x = -1; });
   cv.addEventListener('mousedown', onDown);
   window.addEventListener('mouseup', onUp);
-  cv.addEventListener('wheel', e => { e.preventDefault(); R3.cam.td *= e.deltaY > 0 ? 1.12 : 0.89; if (G.spectate || G.watch) { if (typeof DIR !== 'undefined') DIR.userZoom = true; } }, { passive: false });
+  cv.addEventListener('wheel', e => { e.preventDefault(); { const c = R3.cam, d0 = c.td, tp = Math.abs(e.deltaY) < 40 ? Math.exp(e.deltaY * (e.ctrlKey ? 0.02 : 0.006)) : e.deltaY > 0 ? 1.12 : 0.89, d1 = Math.max(7, Math.min(G.spectate || G.watch ? 110 : 60, d0 * tp)); // v7.10.0: trackpads zoom smoothly, and zooming in goes to what is under the cursor
+      if (d1 < d0 && UI.mouse.x >= 0) { const w = screenToWorld(UI.mouse.x, UI.mouse.y); if (w) { const k = 1 - d1 / d0; c.tx += (w.x - c.tx) * k; c.ty += (w.y - c.ty) * k; } } c.td = d1; } if (G.spectate || G.watch) { if (typeof DIR !== 'undefined') DIR.userZoom = true; } }, { passive: false });
   window.addEventListener('keydown', onKey); window.addEventListener('keyup', e => { UI.keys[e.key.toLowerCase()] = false; UI.keys.shift = e.shiftKey; UI.keys.control = e.ctrlKey || e.metaKey; });
   window.addEventListener('blur', () => { UI.keys = {}; }); document.addEventListener('visibilitychange', () => { UI.keys = {}; });
   const mm = $('minimap');
   const mmPos = e => { const r = mm.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * MW, y: (e.clientY - r.top) / r.height * MH }; };
   mm.addEventListener('contextmenu', e => e.preventDefault());
-  mm.addEventListener('mousedown', e => { const p = mmPos(e); if (e.button === 2) { const u = UI.sel.filter(s => s.kind === 'u' && s.team === ME); if (u.length) { NET.issue({ c: 'move', u: ids(u), x: p.x, y: p.y, am: UI.mode === 'amove', q: e.shiftKey }); marker(p.x, p.y); sfx('ack'); } } else { UI.mmDrag = true; jumpTo(p.x, p.y); } });
+  mm.addEventListener('mousedown', e => { const p = mmPos(e); if (e.button === 0 && UI.mode === 'power') { firePower(p.x, p.y); return; } if (e.button === 2) { const u = UI.sel.filter(s => s.kind === 'u' && s.team === ME); if (u.length) { NET.issue({ c: 'move', u: ids(u), x: p.x, y: p.y, am: UI.mode === 'amove' || UI.keys.control, q: e.shiftKey }); marker(p.x, p.y, UI.mode === 'amove'); sfx(unitSnd(u, 'go')); UI.mode = null; } } else { UI.mmDrag = true; jumpTo(p.x, p.y); } });
   mm.addEventListener('mousemove', e => { if (UI.mmDrag) { const p = mmPos(e); jumpTo(p.x, p.y, true); } });
   window.addEventListener('mouseup', () => { UI.mmDrag = false; });
   UI.mmBase = document.createElement('canvas'); UI.mmBase.width = MW; UI.mmBase.height = MH;
@@ -57,6 +58,7 @@ function uiSetup() {
   const fp = $('setFps'); fp.checked = UI.set.fps; fp.onchange = () => { UI.set.fps = fp.checked; saveSet(); };
   const vo = $('setVol'); vo.value = UI.set.vol; vo.oninput = () => { UI.set.vol = +vo.value; AU.vol = UI.set.vol; if (AU.master) AU.master.gain.value = AU.vol; saveSet(); };
   AU.vol = UI.set.vol;
+  { const mu = $('setMus'); mu.value = UI.set.mus != null ? UI.set.mus : 0.5; mu.oninput = () => { UI.set.mus = +mu.value; saveSet(); }; const co = $('setCoach'); co.checked = coachPref(); co.onchange = () => { UI.set.coach = co.checked; saveSet(); }; }
   for (const [id, k, u] of [['setBri', 'bri', 'uBri'], ['setCon', 'con', 'uCon'], ['setSat', 'sat', 'uSat']]) { const el = $(id); el.value = UI.set[k]; POST.final.uniforms[u].value = UI.set[k]; el.oninput = () => { UI.set[k] = +el.value; POST.final.uniforms[u].value = UI.set[k]; saveSet(); }; }
   $('setClose').onclick = () => openSettings(false);
   setTimeout(() => { minimap(); sidebar(); }, 0);
@@ -164,11 +166,11 @@ function onDown(e) {
       const dk = !tgt && G.derricks && units.some(u => UT[u.t].engineer) ? G.derricks.find(d => Math.hypot(d.x - w.x, d.y - w.y) < 1.4 && d.owner !== ME) : null;
       if (dk) { NET.issue({ c: 'derrick', u: ids(units.filter(u => UT[u.t].engineer)), k: dk.id }); uiMsg('Engineer: capturing oil derrick'); }
       else if (tgt && tgt.cargo && tgt.team === ME && units.some(u => canBoard(u, tgt))) { NET.issue({ c: 'board', u: ids(units.filter(u => canBoard(u, tgt))), tr: tgt.id }); uiMsg('Boarding ' + tgt.cargo.length + ' aboard · ' + (UT[tgt.t].cap - cargoUsed(tgt)) + ' slots free'); }
-      else if (tgt && foe(tgt.team, ME)) { NET.issue({ c: 'attack', u: ids(units), t: tgt.id }); marker(tgt.x, tgt.y, true); }
+      else if (tgt && foe(tgt.team, ME)) { NET.issue({ c: 'attack', u: ids(units), t: tgt.id }); marker(tgt.x, tgt.y, true); sfx(unitSnd(units, 'atk')); return; }
       else if (tgt && tgt.kind === 'b' && units.some(u => UT[u.t].engineer)) { NET.issue({ c: 'attack', u: ids(units.filter(u => UT[u.t].engineer)), t: tgt.id }); }
-      else if (tgt && tgt.t === 'refinery' && units.some(u => u.t === 'harv')) { units.filter(u => u.t === 'harv').forEach(h => { h.hst = 'ret'; h.path = []; }); }
-      else { NET.issue({ c: 'move', u: ids(units), x: w.x, y: w.y, am: UI.keys.control || false, q: e.shiftKey }); marker(w.x, w.y); }
-      sfx('ack');
+      else if (tgt && tgt.t === 'refinery' && units.some(u => u.t === 'harv')) { NET.issue({ c: 'hret', u: ids(units.filter(u => u.t === 'harv')) }); }
+      else { NET.issue({ c: 'move', u: ids(units), x: w.x, y: w.y, am: UI.keys.control || false, q: e.shiftKey }); marker(w.x, w.y, UI.keys.control && !MOBL()); }
+      sfx(unitSnd(units, 'go'));
     } else { const bs = UI.sel.filter(s => s.kind === 'b' && s.team === ME && (PRODB.includes(s.t) || s.t === 'hq')); if (bs.length) NET.issue({ c: 'rally', b: ids(bs), x: w.x, y: w.y }); if (bs.length) { marker(w.x, w.y); sfx('ack'); uiMsg('Rally point set'); } }
     return;
   }
@@ -179,6 +181,7 @@ function onDown(e) {
     if (!why && (NET.online ? (NET.issue({ c: 'build', t: UI.placing, x: tx, y: ty }), true) : NET.issue({ c: 'build', t: UI.placing, x: tx, y: ty }))) { sfx('ack'); if (!e.shiftKey) UI.placing = null; } else { sfx('error'); uiMsg(buildMsg(UI.placing, why || 'spot')); }
     return;
   }
+  if (UI.mode === 'power') { if (w) firePower(w.x, w.y); return; } // v7.10.0 Commander Powers
   if (UI.mode === 'nuke') { const b = UI.sel.find(s => s.t === 'silo' && s.team === ME); if (w && b) { if (dhypot(w.x - b.x, w.y - b.y) > MIS[b.mis || 'small'].rng) { sfx('error'); uiMsg('Target out of range (' + MIS[b.mis || 'small'].rng + ')'); return; } NET.issue({ c: 'mlaunch', b: b.id, x: w.x, y: w.y }); marker(w.x, w.y, true); sfx('ack'); } UI.mode = null; return; }
   if (UI.mode === 'unload') { if (w) { UI.sel.filter(s => s.cargo && s.team === ME).forEach(tr => NET.issue({ c: 'unload', tr: tr.id, x: w.x, y: w.y })); marker(w.x, w.y); sfx('ack'); } UI.mode = null; return; }
   if (UI.mode === 'wall') { if (w) { UI.wallA = [Math.floor(w.x), Math.floor(w.y)]; } return; }
@@ -187,7 +190,7 @@ function onDown(e) {
     if (t && t.kind === 'b' && t.team === ME) { if (UI.mode === 'sell') { NET.issue({ c: 'sell', b: t.id }); sfx('click'); } else { NET.issue({ c: 'repair', b: t.id, on: !t.repair }); sfx('click'); } }
     if (!e.shiftKey) UI.mode = null; return;
   }
-  if (UI.mode === 'amove') { const units = UI.sel.filter(s => s.kind === 'u' && s.team === ME); if (w && units.length) { NET.issue({ c: 'move', u: ids(units), x: w.x, y: w.y, am: true, q: e.shiftKey }); marker(w.x, w.y, true); sfx('ack'); } if (!e.shiftKey) UI.mode = null; return; }
+  if (UI.mode === 'amove') { const units = UI.sel.filter(s => s.kind === 'u' && s.team === ME); if (w && units.length) { NET.issue({ c: 'move', u: ids(units), x: w.x, y: w.y, am: true, q: e.shiftKey }); marker(w.x, w.y, true); sfx(unitSnd(units, 'atk')); } if (!e.shiftKey) UI.mode = null; return; }
   m.down = true; m.sx = m.x; m.sy = m.y; m.shift = e.shiftKey;
 }
 const PRODB = ['barracks', 'factory', 'airfield'];
@@ -213,7 +216,7 @@ function onUp(e) {
     if (list.some(u => u.t !== 'harv')) list = list.filter(u => u.t !== 'harv');
   }
   if (m.shift) list = [...new Set([...UI.sel, ...list])];
-  setSel(list); if (list.length && list[0].team === ME) sfx('ack');
+  setSel(list); if (list.length && list[0].team === ME) sfx(unitSnd(list));
 }
 function onKey(e) {
   const ae = document.activeElement, tag = ae && ae.tagName;
@@ -228,13 +231,12 @@ function onKey(e) {
   if (G.watch && k === 'c') { DIR.auto = !DIR.auto; DIR.tagT = -9; return; }
   if (G.watch && 'wasd'.includes(k) && k.length === 1) return;
   if (paused) return;
+  if (cmdKey(e, k)) return; // v7.10.0 js/command.js: Space, Shift+Z/X/C/V powers, Shift+number adds to a group
   if (k === 't' && !e.ctrlKey && !e.metaKey && UI.sel.some(u => u.team === ME && u.kind === 'u' && UT[u.t].xform)) { doXform(); return; } // v7.0: T transforms Raijin (beats the T build hotkey while one is selected)
   if (/^[1-9]$/.test(k)) {
     e.preventDefault();
     if (e.ctrlKey || e.metaKey) { UI.groups[k] = UI.sel.filter(s => s.team === ME).map(s => s.id); uiMsg('Group ' + k + ' set'); return; }
-    const list = (UI.groups[k] || []).map(byId).filter(Boolean); setSel(list);
-    const now = performance.now(); if (UI.lastGroupKey === k && now - UI.lastGroupT < 400 && list.length) jumpTo(list[0].x, list[0].y);
-    UI.lastGroupKey = k; UI.lastGroupT = now; return;
+    grpSel(k); return;
   }
   if ('wasd'.includes(k) && k.length === 1 && !e.ctrlKey && !e.metaKey) return; // WASD = camera only (before grid hotkeys)
   const hi = HOTKEYS.indexOf(k); if (hi >= 0 && !e.ctrlKey && !e.metaKey) { const list = UI.hotPanel === 'bot' ? (UI.botList || []) : UI.gridList; if (list[hi]) { clickItem(list[hi], false, e.shiftKey); return; } }
@@ -302,7 +304,7 @@ function idleList(kind) {
 }
 function selectIdle(kind) { const l = idleList(kind); if (!l.length) return; setSel(kind === 'harv' ? [l[0]] : l); jumpTo(l[0].x, l[0].y); }
 function uiFrame(dt) {
-  annFrame(dt); tipGuard(); endlessHud();
+  annFrame(dt); tipGuard(); endlessHud(); cmdFrame(dt); musicFrame(dt);
   const P = G.players[ME], m = UI.mouse, el = R3.renderer.domElement, W_ = el.clientWidth, H_ = el.clientHeight;
   // smooth camera scroll (edge + arrows), speed setting
   // v5.4 WASD camera pan (works in play + spectate; A still arms attack-move on keydown)
@@ -327,7 +329,7 @@ function uiFrame(dt) {
   if (UI.placing && !avail(ME, UI.placing)) UI.placing = null;
   if (UI.msgT > 0) { UI.msgT -= dt; if (UI.msgT <= 0) $('msg').style.opacity = 0; }
   const _hov = R3.hoverId ? byId(R3.hoverId) : null;
-  el.style.cursor = UI.pan ? 'grabbing' : UI.placing ? 'cell' : UI.mode === 'sell' ? 'not-allowed' : UI.mode === 'repair' ? 'help' : UI.mode === 'amove' || UI.mode === 'nuke' ? 'crosshair' : (_hov && _hov.team !== ME && UI.sel.some(s => s.kind === 'u' && s.team === ME)) ? 'crosshair' : 'default';
+  el.style.cursor = UI.pan ? 'grabbing' : UI.placing ? 'cell' : UI.mode === 'sell' ? 'not-allowed' : UI.mode === 'repair' ? 'help' : UI.mode === 'amove' || UI.mode === 'nuke' || UI.mode === 'power' ? 'crosshair' : (_hov && _hov.team !== ME && UI.sel.some(s => s.kind === 'u' && s.team === ME)) ? 'crosshair' : 'default';
   { const nE = G.ents.length, hovGap = nE > 500 ? 0.12 : nE > 300 ? 0.08 : 0.05;
     if ((UI.hovT = (UI.hovT || 0) + dt) > hovGap) { UI.hovT = 0; const h = m.x >= 0 && !m.down ? pickAt(m.x, m.y) : null; R3.hoverId = h ? h.id : null; } }
   UI.t = (UI.t || 0) + dt; if (UI.t > (MOBL() ? 0.25 : 0.1)) { UI.t = 0; sidebar(); }
@@ -412,7 +414,7 @@ function sidebar() {
     else t = inf.kind === 'bal' ? `🏹 Ballista Tower $${inf.cost} ◆${inf.gas} <kbd>Z</kbd>` : inf.kind === 'pads' ? `✈ ${AIRPADS.n} (4→8 slots) $${inf.cost} <kbd>Z</kbd>` : inf.kind === 'sm3' ? `🛡 ${SM3.n} $${inf.cost} ◆${inf.gas} <kbd>Z</kbd>` : inf.kind === 'def' ? `⬆ ${DEF_RESEARCH.n} $${inf.cost} <kbd>Z</kbd>` : `⬆ Upgrade to Lv${inf.next} $${inf.cost} <kbd>Z</kbd>`;
     if (upb.innerHTML !== t) upb.innerHTML = t; upb.disabled = !inf || b.upT != null; upb.classList.toggle('poor', !!inf && G.players[ME].cr < inf.cost); }
   if (s.length === 1) { const e = s[0], f = e.hp / e.mhp, hp = $('ctxhp'); if (hp) { hp.style.width = (f * 100) + '%'; hp.style.background = f > 0.6 ? '#4dff7a' : f > 0.3 ? '#ffd23d' : '#ff4d3d'; }
-    const inf = $('ctxinfo'); if (inf) inf.innerHTML = `HP ${Math.ceil(e.hp)} / ${e.mhp}` + (e.t === 'harv' ? `<br>Ore ${Math.floor(e.load)} / ${HARV_CAP} · ${e.hst}` : '') + (e.kind === 'u' && UT[e.t].wpn ? `<br>${W[UT[e.t].wpn].type} · range ${W[UT[e.t].wpn].rng} · ${e.order}${e.wq && e.wq.length ? ' +' + e.wq.length + ' wp' : ''}` : '') + (e.kind === 'b' ? `<br>Power ${BT[e.t].pow > 0 ? '+' : ''}${e.bal ? BALLISTA.pow : BT[e.t].pow}${e.repair ? ' · repairing' : ''}` + (BT[e.t].squad ? `<br>Garrison: ${(e.bal ? BALLISTA.w : GT_SQUAD.w).map(k => [k, sqW(e, k)]).map(([k, w]) => ({ rifle: 'Rifle', snipe: 'Sniper', rocket: 'Rocket', marine: 'Marine', bolt: '🏹 Ballista' })[k] + ' ' + w.dmg + '/' + w.rng).join(' · ')}` : BT[e.t].wpn ? `<br>Lv${e.lvl || 1} · dmg ${defW(e).dmg} · range ${defW(e).rng}` : '') : '') + (e.kind === 'u' && e.stance === 'hold' ? ' · HOLD' : '') + (e.cargo ? `<br>Cargo ${cargoUsed(e)} / ${UT[e.t].cap} slots` : '') + (UT[e.t] && UT[e.t].medevac ? ` · <span class="g">✚ healing ${(e.beams || []).length}</span>` : ''); }
+    const inf = $('ctxinfo'); if (inf) inf.innerHTML = `HP ${Math.ceil(e.hp)} / ${e.mhp}` + (e.t === 'harv' ? `<br>Ore ${Math.floor(e.load)} / ${HARV_CAP} · ${e.hst}` : '') + (e.kind === 'u' && UT[e.t].wpn ? `<br>${W[UT[e.t].wpn].type} · range ${W[UT[e.t].wpn].rng} · ${e.order}${e.wq && e.wq.length ? ' +' + e.wq.length + ' wp' : ''}` : '') + (e.kind === 'b' ? `<br>Power ${BT[e.t].pow > 0 ? '+' : ''}${e.bal ? BALLISTA.pow : BT[e.t].pow}${e.repair ? ' · repairing' : ''}` + (BT[e.t].squad ? `<br>Garrison: ${(e.bal ? BALLISTA.w : GT_SQUAD.w).map(k => [k, sqW(e, k)]).map(([k, w]) => ({ rifle: 'Rifle', snipe: 'Sniper', rocket: 'Rocket', marine: 'Marine', bolt: '🏹 Ballista' })[k] + ' ' + w.dmg + '/' + w.rng).join(' · ')}` : BT[e.t].wpn ? `<br>Lv${e.lvl || 1} · dmg ${defW(e).dmg} · range ${defW(e).rng}` : '') : '') + (e.kind === 'u' && e.vet && !e.elite ? `<br><span class="vet">${'▲'.repeat(e.vet)} ${VET.n[e.vet]}</span> · ${e.kn || 0} kills · +${Math.round((VET.dmg[e.vet] - 1) * 100)}% dmg, −${Math.round((1 - VET.arm[e.vet]) * 100)}% damage taken` : e.kn ? `<br>${e.kn} kill${e.kn > 1 ? 's' : ''}` : '') + (e.kind === 'u' && e.stance === 'hold' ? ' · HOLD' : '') + (e.cargo ? `<br>Cargo ${cargoUsed(e)} / ${UT[e.t].cap} slots` : '') + (UT[e.t] && UT[e.t].medevac ? ` · <span class="g">✚ healing ${(e.beams || []).length}</span>` : ''); }
 }
 function minimap() {
   const c = $('minimap'), x = c.getContext('2d'), s = c.width / MW;
@@ -457,16 +459,20 @@ function overlay() {
     const show = mode === 'always' || important || (mode === 'smart' && e.hp < e.mhp && (!lite || !far));
     const rl = (!far && (e.kind === 'u' || (e.kind === 'b' && BT[e.t].wpn))) ? rsLvl(e.team, resCat(e)) : 1;
     const badge = TS && e.team >= 0 && e.team < 8 && (e.kind === 'b' || show);
-    if ((!show && rl < 2 && !badge) || !visibleTo0(e) || !inView(e.x, e.y)) continue;
-    if (show && !important && ++bars > barCap) continue;
+    const fxOn = !far && G.f84 && (e.empT > G.time || e.shT > G.time || e.hsT > G.time);
+    if ((!show && rl < 2 && !badge && !fxOn && !(!far && e.vet)) || !visibleTo0(e) || !inView(e.x, e.y)) continue;
+    if (show && !important && ++bars > barCap) continue; const vet = e.kind === 'u' && !e.elite ? e.vet || 0 : 0;
     const rs = e.kind === 'u' ? (R3.rs.get(e.id) || e) : e;
     const top = e.kind === 'b' ? 1.9 : (rs.z || 0) + (UT[e.t].armor === 'inf' ? 0.8 : 0.95);
     const p = worldToScreen(rs.x, e.kind === 'b' ? e.ty + 0.2 : rs.y, (e.kind === 'b' ? heightAt(e.x, e.y) : 0) + top); if (p.behind) continue;
     const z = 30 / R3.cam.d, w = (e.kind === 'b' ? e.w * 18 : Math.max(18, UT[e.t].r * 50)) * z, f = Math.max(0, e.hp / e.mhp), segs = Math.max(1, Math.round(e.mhp / 100));
     if (rl > 1) { x.strokeStyle = rl > 2 ? '#ffd23d' : '#9fd8ff'; x.lineWidth = 1.6; for (let c = 0; c < rl - 1; c++) { const cx = p.x - w / 2 - 7, cy = p.y + 3 - c * 4; x.beginPath(); x.moveTo(cx - 3, cy); x.lineTo(cx, cy - 3); x.lineTo(cx + 3, cy); x.stroke(); } } // v6.2 research chevrons
     if (badge) { const br = Math.max(3.2, Math.min(e.kind === 'b' ? 6.5 : 4.5, (e.kind === 'b' ? 6.5 : 4.5) * z)); TS.draw(x, e.team, p.x - w / 2 - br - (foe(e.team, ME) ? 6 : 3), p.y + 1.5, br); }
+    if (fxOn) drawFx(x, p.x, p.y, e);
+    if (vet && !far) drawRank(x, p.x + w / 2 + 7, p.y + 2, vet); // v7.10.0 veterancy chevrons
     if (!show) continue;
     x.fillStyle = 'rgba(0,0,0,.75)'; x.fillRect(p.x - w / 2 - 1, p.y - 1, w + 2, 5);
+    { const g = hbTrail(e, f); if (g > f + 0.005) { x.fillStyle = '#fff'; x.fillRect(p.x - w / 2 + w * f, p.y, w * (g - f), 3); } }
     x.fillStyle = f > 0.6 ? '#4dff7a' : f > 0.3 ? '#ffd23d' : '#ff4d3d'; x.fillRect(p.x - w / 2, p.y, w * f, 3);
     if (segs > 1 && segs < 30) { x.fillStyle = 'rgba(0,0,0,.45)'; for (let i = 1; i < segs; i++) x.fillRect(p.x - w / 2 + w * i / segs, p.y, 1, 3); }
     if (foe(e.team, ME)) { x.fillStyle = '#ff5040'; x.fillRect(p.x - w / 2 - 4, p.y, 2, 3); }
@@ -511,7 +517,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) hideT
 function titleInit() {
   const ts = document.getElementById('titleScreen'); if (!ts) return;
   const q = new URLSearchParams(location.search), auto = typeof navigator !== 'undefined' && navigator.webdriver;
-  if (q.get('title') !== '1' && ([...q.keys()].length || auto)) return;
+  if (q.get('title') !== '1' && ([...q.keys()].length || auto)) return; if (CAREER.pending()) return; // v7.10.0: Rematch goes straight back into battle
   const fl = document.getElementById('tsFlags'); if (fl && typeof FACTIONS !== 'undefined') fl.innerHTML = Object.values(FACTIONS).map((f, i) => `<span title="${f.n}" style="animation-delay:${0.25 + i * 0.07}s">${f.flag}</span>`).join('');
   ts.style.display = 'flex'; hideTip();
   const go = e => { if (e) { e.preventDefault && e.preventDefault(); e.stopPropagation && e.stopPropagation(); }

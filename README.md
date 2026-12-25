@@ -1,4 +1,19 @@
-# Iron Front: browser RTS (v7.4.0)
+# Iron Front: browser RTS (v7.10.0)
+
+## v7.10.0: Commander Powers, veterans, and a battlefield with weight
+- **Commander Powers.** Destroying enemies and holding oil derricks or outposts earns ★ Command Points (losing units gives a little back). Spend them on Recon Sweep, Field Repair, Artillery Barrage and one power only your country has:
+  - 🇺🇸 Precision Airstrike · 🇷🇺 Rocket Storm · 🇫🇷 Bastion Protocol · 🇩🇪 Blitzkrieg · 🇧🇷 Marine Drop · 🇮🇷 Drone Swarm · 🇨🇳 Dragon Fire · 🇯🇵 Thunder Pulse.
+  - Strikes need sight of the target, are locked during peace time, and show a danger ring to every player for 2-3 s, so armies can move out. SM-3 batteries shoot shells and rockets down.
+  - Desktop: click the bar on the left or press `Shift`+`Z`/`X`/`C`/`V`, then click the ground or the minimap. Phone and iPad: tap **★** under your money, pick a power, tap the target.
+- **Veterans.** A unit earns XP equal to the cost of what it destroys: Veteran, Elite, Ace (+10/20/35% damage, 7/14/22% less damage taken). Aces repair themselves out of combat.
+- **Tanks shoot while driving.** Turreted vehicles fire at what they pass on a plain move order (35% slower than standing still). Infantry and artillery still have to stop.
+- **Feel.** Wrecks and flying turrets, aircraft that fall out of the sky, buildings that cave in, smaller and shorter fireballs so you can see your units, a damage trail on health bars, camera shake only for blasts near the view, all-new layered sound with stereo and distance, and battle music that follows the fight (Settings > Music).
+- **Controls.** Control group chips, `Shift`+number adds to a group, `Space` jumps to the last event, the wheel zooms to the cursor, `Ctrl`+right-click attack-moves on the minimap too.
+- **One more game.** Quick Battle, a Daily Operation, Rematch and "next challenge" on the result screen, a grade, medals, unit of the match and a career rank. Kept on this device only.
+- **Bots** use the same powers with the same points, prices and sight rules. Easy never calls a strike.
+- Fixed: on phones the match HUD covered the pause and result screens; sending a hauler home by right-clicking a refinery could desync an online game.
+- Tests: `node test/f84-powers-test.js`, `node test/v7100-command-test.js`.
+
 
 ## v7.4.0: Blender-built 3D models (buildings, vehicles, aircraft)
 - All 18 buildings/defenses, 6 ground vehicles (heavy, scout, harvester, artillery, AA, Tsar) and 7 aircraft (jet, interceptor, bomber, stealth, drone, gunship, medevac) now use Blender-authored .glb models with team liveries; aircraft each have their own silhouette.
