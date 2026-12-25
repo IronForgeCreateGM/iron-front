@@ -1,5 +1,5 @@
 'use strict';
-// ===== v7.9.16 First-run "How to play" (App Store readiness): 5 short cards for brand-new players =====
+// ===== v7.9.16 First-run "How to play" (App Store readiness): 6 short cards for brand-new players =====
 // Shown once on a fresh launch (after the title screen), skippable, remembered on this device only
 // (localStorage 'ifHowtoSeen' — no account, nothing sent anywhere, works offline). Re-open any time
 // with ❓ How to play on the menu or the pause screen. Touch wording when the mobile UI is on or the
@@ -19,7 +19,10 @@ const HOWTO = {
       { ic: '🎯', h: 'Move and attack', p: t
         ? 'Tap a unit to select it (double-tap = every unit of that type), or tap <b>Army</b>. Tap the ground to attack-move, tap an enemy to attack. Drag to look around, pinch to zoom.'
         : 'Drag a box to select units. Right-click the ground to move, right-click an enemy to attack, <kbd>F</kbd> + click to attack-move. <kbd>WASD</kbd> or the screen edge moves the view, the wheel zooms.' },
-      { ic: '🏆', h: 'Win the battle', p: 'Destroy every enemy base and production building. There is no time limit and you can pause any time. New? Start with <b>Play vs Bots</b> against an Easy AI.' }
+      { ic: '★', h: 'Call your powers', p: 'Destroying enemies and holding oil derricks (send an <b>Engineer</b>) earns <b>★ Command Points</b>. ' + (t
+        ? 'Tap <b>★</b> under your money, pick a power, then tap the target: radar, repairs, artillery and one power only your country has.'
+        : 'Click a power on the left (or <kbd>Shift</kbd> + <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd>), then the target: radar, repairs, artillery and one power only your country has.') },
+      { ic: '🏆', h: 'Win the battle', p: 'Destroy every enemy base and production building. Units that survive fights rank up, so bring them home. There is no time limit. New? <b>Quick Battle</b> starts you against an Easy AI.' }
     ];
   },
   seen() { try { return localStorage.getItem(HOWTO.KEY) === '1'; } catch (e) { return false; } },

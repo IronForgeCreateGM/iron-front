@@ -110,7 +110,7 @@ function startGame(diff, opts) {
   seatFix(slots, map0, opts.cmap && opts.cmap.starts ? opts.cmap.starts.length : undefined);
   if (QS.get('fac')) slots[0].fac = QS.get('fac'); if (QS.get('aifac') && slots[1]) slots[1].fac = QS.get('aifac');
   ME = opts.me != null ? opts.me : Math.max(0, slots.findIndex(s => s.local));
-  newGame({ diff, fog: opts.fog !== false, seed: opts.seed != null ? opts.seed : opts.replay ? undefined : ((Math.random() * 1e9) | 0) || 1, r76: opts.r76 != null ? opts.r76 : 1, nt: opts.nt != null ? opts.nt : 1, m7: opts.m7 != null ? opts.m7 : 2, f79: opts.f79 != null ? opts.f79 : 1, f80: opts.f80 != null ? opts.f80 : 1, f81: opts.f81 != null ? opts.f81 : 1, f82: opts.f82 != null ? opts.f82 : 1, f83: opts.f83 != null ? opts.f83 : 1, dm: opts.dm != null ? opts.dm : 1, slots, mode: opts.mode || QS.get('mode') || undefined, map: opts.map || QS.get('map') || 'classic', cmap: opts.cmap, peace: opts.peace != null ? opts.peace : QS.get('peace') != null ? +QS.get('peace') : 180 });
+  newGame({ diff, fog: opts.fog !== false, seed: opts.seed != null ? opts.seed : opts.replay ? undefined : ((Math.random() * 1e9) | 0) || 1, r76: opts.r76 != null ? opts.r76 : 1, nt: opts.nt != null ? opts.nt : 1, m7: opts.m7 != null ? opts.m7 : 2, f79: opts.f79 != null ? opts.f79 : 1, f80: opts.f80 != null ? opts.f80 : 1, f81: opts.f81 != null ? opts.f81 : 1, f82: opts.f82 != null ? opts.f82 : 1, f83: opts.f83 != null ? opts.f83 : 1, f84: opts.f84 != null ? opts.f84 : 1, dm: opts.dm != null ? opts.dm : 1, slots, mode: opts.mode || QS.get('mode') || undefined, map: opts.map || QS.get('map') || 'classic', cmap: opts.cmap, peace: opts.peace != null ? opts.peace : QS.get('peace') != null ? +QS.get('peace') : 180, daily: opts.daily });
   if (QS.get('dbg')) setTimeout(() => document.title = 'DBG map=' + G.mapName + ' np=' + G.players.length + ' t=' + (G.time | 0) + ' starts=' + G.players.map(P => P.start).join(''), 500);
   G.vis = G.visT[ME]; G.seen = G.seenT[ME];
   G.players.forEach((P, i) => P.name = (G.opts.slots[i] || {}).name || (P.ai ? DIFF_NAME(P.diff) : 'You'));
@@ -169,7 +169,7 @@ function frameBody(t, once) {
   if (QS.get('dbg') && G.tick % 30 === 0) document.title = 'IM ' + JSON.stringify([...R3.uiMesh.entries()].map(([k, u]) => k + ':' + u.n + ':' + u.parts.body.count + ':' + u.parts.body.visible + ':' + (R3.scene.children.includes(u.parts.body)) + ':' + Array.from(u.parts.body.instanceMatrix.array.slice(12, 15)).map(v => v.toFixed(1)))) + ' view ' + JSON.stringify(R3.view) + ' cam ' + JSON.stringify(R3.cam) + ' units ' + JSON.stringify(G.ents.filter(e => e.kind === 'u' && e.team === ME).map(e => [e.t, e.x.toFixed(1), e.y.toFixed(1)]));
   if (G.watch && !paused) try { director(dt); } catch (e) { safeErr('director', e); }
   try { uiFrame(dt); r3Render(dt); } catch (e) { safeErr('render', e); if (QS.get('stk')) document.title = 'STK ' + e.stack; } // v7.0.3: never rethrow — a throw here used to skip requestAnimationFrame and freeze the game for good
-  if (G.over && !UI.endShown) { UI.endShown = true; const P = G.players[ME];
+  if (G.over && !UI.endShown && !finaleHold(dt)) { UI.endShown = true; const P = G.players[ME];
     try { window.IF_AN && IF_AN.gameEnd(); } catch (e) {} // v7.7.4: anonymous analytics
     document.getElementById('end').style.display = 'flex';
     document.getElementById('endTitle').textContent = G.end && !G.watch ? `GAME OVER — WAVE ${G.end.wave}` : G.watch ? watchWinTitle() + ` · ${(G.time / 60).toFixed(1)} min` : G.over === 'victory' ? 'VICTORY' : 'DEFEAT';
@@ -177,7 +177,8 @@ function frameBody(t, once) {
     try { const rs = replayFile(); if (rs) localStorage.setItem('ifLastReplay', rs); } catch (e) {}
     if (typeof IF_RESUME !== 'undefined') IF_RESUME.clear(); // v7.9.34: a finished match is not offered again
     endlessEndScreen();
-    document.getElementById('endStats').innerHTML = endStatsHTML(); drawEndGraph(); sfx(G.over === 'victory' ? 'ready' : 'alert'); wlRelease(); }
+    try { document.getElementById('endSum').innerHTML = CAREER.endHTML(); CAREER.endButtons(); } catch (e) { safeErr('career', e); } // v7.10.0 js/career.js
+    document.getElementById('endStats').innerHTML = endStatsHTML(); drawEndGraph(); sfx(G.over === 'victory' ? 'victory' : 'defeat'); wlRelease(); }
 }
 // v7.0.3 error recovery: a thrown frame must never stop the game loop. Errors are logged (first few with stacks) and counted;
 // a sim error that repeats every tick triggers a sanitize pass that drops broken entities/projectiles so the game can carry on.
@@ -215,7 +216,7 @@ addEventListener('pagehide', keepLastReplay); addEventListener('visibilitychange
 function saveReplay() { const s = replayFile(); if (!s) { uiMsg && uiMsg('No replay recorded for this game'); return; } try { localStorage.setItem('ifLastReplay', s); } catch (e) {}
   return dlReplay(s, 'ironfront-replay-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.json'); }
 function loadReplay(d) { if (!d || d.game !== 'ironfront' || !d.slots) { alert('Not an Iron Front replay file'); return; } audioInit && audioInit();
-  startGame(d.diff || 'normal', { replay: d, r76: d.r76 ? 1 : 0, nt: d.nt ? 1 : 0, m7: d.m7 | 0, f79: d.f79 | 0, f80: d.f80 | 0, f81: d.f81 | 0, f82: d.f82 | 0, f83: d.f83 | 0, dm: d.dm | 0, seed: d.seed, map: d.map, cmap: d.cmap, peace: d.peace, fog: d.fog, me: d.me || 0, slots: d.slots.map((s, i) => Object.assign({}, s, { local: i === (d.me || 0) && !s.ai })) }); }
+  startGame(d.diff || 'normal', { replay: d, r76: d.r76 ? 1 : 0, nt: d.nt ? 1 : 0, m7: d.m7 | 0, f79: d.f79 | 0, f80: d.f80 | 0, f81: d.f81 | 0, f82: d.f82 | 0, f83: d.f83 | 0, f84: d.f84 | 0, dm: d.dm | 0, seed: d.seed, map: d.map, cmap: d.cmap, peace: d.peace, fog: d.fog, me: d.me || 0, slots: d.slots.map((s, i) => Object.assign({}, s, { local: i === (d.me || 0) && !s.ai })) }); }
 // v7.9.42 (audit 8/8): the page has a Content-Security-Policy (no inline scripts or onclick= handlers), so the two Settings buttons are wired
 // here; html.ifReady (also set by js/loadind.js) hides the slow-connection loading notice (#loadInd).
 window.addEventListener('DOMContentLoaded', () => { document.documentElement.classList.add('ifReady');
@@ -242,7 +243,7 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('startBtn').onclick = () => { audioInit(); if (ONL.room && ONL.host) { onlStartHost(); return; } const rows = lobbyRead(); if (rows.some(r => r[0] === 'remote')) { uiMsgMenu('Remote slots need an online game: press “Host online game”.'); return; } { const lo = lobbyOpts(), na = rows.filter(r => r[0] !== 'off').length; if (lo.cmap && na > lo.cmap.starts.length) { uiMsgMenu(`“${lo.cmap.name}” has ${lo.cmap.starts.length} spawn points — close ${na - lo.cmap.starts.length} slot(s) or add spawns in the Map Builder.`); return; } } // v7.8.5: You cannot start as a locked country without Full Unlock
     { const me = rows.find(r => r[0] === 'human'); if (me && typeof unlockHumanRowOk === 'function' && !unlockHumanRowOk(me)) { if (typeof unlockOffer === 'function') unlockOffer(me[2]); return; } }
     { const ms = document.getElementById('mapSel'), mv = MENU.mode === 'endless' ? 'endless' : ms ? ms.value : 'classic'; if (typeof unlockMapOk === 'function' && !unlockMapOk(mv)) { if (typeof unlockOfferMap === 'function') unlockOfferMap(mv); return; } } // v7.8.9 map gate
-    startGame('normal', Object.assign({ slots: buildSlots(rows, null, lobbyOpts().map), fog: document.getElementById('fogChk').checked }, lobbyOpts())); };
+    CAREER.remember(rows, lobbyOpts()); startGame('normal', Object.assign({ slots: buildSlots(rows, null, lobbyOpts().map), fog: document.getElementById('fogChk').checked }, lobbyOpts())); };
   onlInitUI(); if (typeof qmInitUI === 'function') qmInitUI(); // v7.7.7 Quick Match (iPhone app only)
   // v7.8.5 Full Unlock: load ownership, Settings restore, QA query already handled in unlockBoot
   if (typeof unlockBoot === 'function') unlockBoot().then(() => { if (typeof unlockRefreshUI === 'function') unlockRefreshUI(); }).catch(() => {});
@@ -570,7 +571,7 @@ function netOverlay(stall, dt) {
 function uiMsgMenu(t) { const e = document.getElementById('onStatus'); if (e) e.textContent = t; }
 // ===== v5.5 home screen + map preview =====
 function homeRecords() { const el = document.getElementById('homeHS'); if (!el || typeof endlessHS !== 'function') return; const h = endlessHS(), f = r => r ? `wave <b>${r.wave}</b> · ${r.score.toLocaleString()}` : '—';
-  el.innerHTML = h.solo.length || h.coop.length ? `🏆 Endless best — Solo: ${f(h.solo[0])} &nbsp;|&nbsp; Co-op: ${f(h.coop[0])}` : '♾ New: <b>Endless mode</b> — hold four passes against infinite waves'; }
+  el.innerHTML = h.solo.length || h.coop.length ? `🏆 Endless best — Solo: ${f(h.solo[0])} &nbsp;|&nbsp; Co-op: ${f(h.coop[0])}` : '♾ <b>Endless</b>: hold four passes against waves that never stop'; }
 function homeShow(mode) { // mode: null = home, 'bots', 'online'
   const hb = document.getElementById('homeBtns'), su = document.getElementById('setup'), ow = document.getElementById('onWrap'), mn = document.getElementById('menu'); if (!hb || !su) return;
   hb.style.display = mode ? 'none' : ''; su.style.display = mode ? '' : 'none'; if (ow) ow.style.display = mode === 'online' ? '' : 'none';

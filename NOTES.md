@@ -66,3 +66,11 @@ Headless: `node test/sim-test.js`; Chrome: `google-chrome --headless=new --use-a
 - `ME` (data.js) = local player index for UI/render (`G.vis = G.visT[ME]`). Sim decisions never depend on ME, except the `G.over` string; the over tick itself is alliance-based, so it's identical on all peers.
 - Main loop: `simAdvance(dt, maxN)` steps through `NET.tick()`, with catch-up when turns pile up. `netOverlay` shows waiting/desync/status.
 - Tests: `node test/net-test.js [min]` and `MODE=local node --experimental-websocket test/online-e2e.js`.
+
+## v7.10.0 (replay flag f84)
+- **Sim (js/sim.js, end of file):** `G.f84` gates everything (0 = old replays, bit-identical to v7.9.44). `killCredit(e)` (from `onDeath`) gives XP (`u.xp`, `u.kn`, `u.vet` 1-3, `P.mvp`) and Command Points (`P.cp`, table `CPT`). `moveFire()` = turrets shoot on a plain move (`u.mt` is that target; `u.tgt` stays null). Powers: table `POWERS` (data.js), `powerWhy(team, k, x, y)` ('' = ok; shared by HUD, bots and the command), `usePower()`, active effects in `G.zones`, stepped by `stepPowers()`. Unit fields: `hsT` haste, `shT` shield, `empT` shut down, `free` = not counted by `popOf`.
+- **Add or change a power:** one entry in `POWERS`; a new `kind` also needs a case in `stepPowers` (effect), `zoneMake`/`zonesFrame`/`powerHit` in js/gfx/juice.js (look) and `powerAI` (bots). Faction powers use the faction key as their power key.
+- **Bots:** `powerAI(P)` (end of ai.js) runs once a second after `aiThink`, sees only `visibleTo` + current sight, calls the same `usePower`. Per tier in `PW84` (Easy: Field Repair only, after 12 min). `P.f84Off` / `SIOFF.f84` = a bot without powers (benchmarks).
+- **Commands:** `power {k,x,y}`, `hret {u}` (hauler returns; the UI must never change a unit directly). `P.cp` is in `stateHash` when f84 is on.
+- **UI/render only:** js/command.js (powers bar, groups, coach, medals), js/career.js (localStorage `ifCareer`; Rematch = sessionStorage `ifRematch` + reload; `CAREER.finish()` counts a match once and never while watching), js/gfx/juice.js (wrecks, collapse, zones, overlay marks), js/audio.js + js/music.js (all synthesised; `audioGraph(ctx)` also takes an OfflineAudioContext). `shake(a, x, y)`: always pass the position.
+

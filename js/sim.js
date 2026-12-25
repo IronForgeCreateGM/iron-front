@@ -44,9 +44,9 @@ function newGame(opts) {
   else if (HG) { const pool = { 0: [0, 1, 2, 3, 4, 5, 6, 7], 1: [2, 3, 4, 5, 6, 7, 0, 1] }, taken = new Set(); slots.forEach(sl => { sl.start = (pool[sl.ally ? 1 : 0]).find(k => !taken.has(k)); taken.add(sl.start); }); } // v6.0: Team A takes the valley seats 1-2, Team B the six warlord bases
   else { const taken = new Set(); slots.forEach(sl => { if (sl.start == null || sl.start < 0 || sl.start > 7 || taken.has(sl.start)) sl.start = null; else taken.add(sl.start); });
     slots.forEach(sl => { if (sl.start == null) { sl.start = (slots.length > 6 ? (sl.ally ? [3, 1, 5, 7, 2, 0, 4, 6] : [0, 2, 4, 6, 1, 3, 5, 7]) : (sl.ally ? [3, 1, 5, 2, 0, 4] : [0, 2, 4, 1, 3, 5])).find(k => !taken.has(k)); taken.add(sl.start); } }); }
-  G = { R, opts, r76: opts.r76 !== 0, nt: opts.nt !== 0, m7: opts.m7 === 0 || opts.nt === 0 ? 0 : opts.m7 == null ? 2 : opts.m7 | 0, f79: opts.f79 | 0, /* v7.7.9 AI: warheads fire, smarter recall, France GC fortress (0 = off for old replays) */ f80: opts.f80 | 0, /* v7.8.8 AI: idle air-stack flank strike + Grand Cannon nuke punish (0 = off for old replays) */ f81: opts.f81 | 0, /* v7.9.2 AI: gather the late-game air wing as one package (keep CAP if home is under air threat); bank gas for Titans vs Grand Cannons and push when they weaken */ f82: opts.f82 | 0, f83: opts.f83 | 0, /* v7.9.44 4c-math: Hard silo utility AI (range-aware load, utility targeting, no-deadlock fallback); 0 = off for old replays */ dm: opts.dm | 0, /* v7.9.40 audit fix 6/8: 1 = Razorwheel map + Hard AI use the deterministic dsin/dcos/datan2/dhypot/dpow helpers instead of Math.* (0 = old Math.* path for old replays) */ /* v7.9.25 AI: attack groups score enemy buildings by value (economy first) over distance + tower cover (0 = off for old replays) */ /* level: 1 = v7.6.6 m7 a-d, 2 = + m7e/f + amove resume (v7.6.7), 3 = + m7g (built in v7.6.8 but OFF by default: even vs v7.6.7 in 20 seat games) */ tick: 0, time: 0, ents: [], projs: [], events: [], nid: 1, over: null, bver: 1, blockVer: 0, block: null,
+  G = { R, opts, r76: opts.r76 !== 0, nt: opts.nt !== 0, m7: opts.m7 === 0 || opts.nt === 0 ? 0 : opts.m7 == null ? 2 : opts.m7 | 0, f79: opts.f79 | 0, /* v7.7.9 AI: warheads fire, smarter recall, France GC fortress (0 = off for old replays) */ f80: opts.f80 | 0, /* v7.8.8 AI: idle air-stack flank strike + Grand Cannon nuke punish (0 = off for old replays) */ f81: opts.f81 | 0, /* v7.9.2 AI: gather the late-game air wing as one package (keep CAP if home is under air threat); bank gas for Titans vs Grand Cannons and push when they weaken */ f82: opts.f82 | 0, f83: opts.f83 | 0, /* v7.9.44 4c-math: Hard silo utility AI (range-aware load, utility targeting, no-deadlock fallback); 0 = off for old replays */ f84: opts.f84 | 0, /* v7.10.0 veterancy + Commander Powers + fire on the move; 0 = off for old replays */ dm: opts.dm | 0, /* v7.9.40 audit fix 6/8: 1 = Razorwheel map + Hard AI use the deterministic dsin/dcos/datan2/dhypot/dpow helpers instead of Math.* (0 = old Math.* path for old replays) */ /* v7.9.25 AI: attack groups score enemy buildings by value (economy first) over distance + tower cover (0 = off for old replays) */ /* level: 1 = v7.6.6 m7 a-d, 2 = + m7e/f + amove resume (v7.6.7), 3 = + m7g (built in v7.6.8 but OFF by default: even vs v7.6.7 in 20 seat games) */ tick: 0, time: 0, ents: [], projs: [], events: [], nid: 1, over: null, bver: 1, blockVer: 0, block: null,
     map: new Uint8Array(MW * MH), ore: new Float32Array(MW * MH), elev: new Float32Array(MW * MH), rich: new Uint8Array(MW * MH), bridge: new Uint8Array(MW * MH), forest: new Uint8Array(MW * MH), lvl: new Float32Array(MW * MH), tier: new Uint8Array(MW * MH), lava: new Uint8Array(MW * MH), ice: new Uint8Array(MW * MH),
-    visT: [], seenT: [], oreVer: 0, idDirty: true, players: [], hist: [] };
+    visT: [], seenT: [], zones: [], oreVer: 0, idDirty: true, players: [], hist: [] };
   G.dens = new Uint8Array(MW * MH);
   genMap(R);
   // shared vision per alliance
@@ -60,7 +60,7 @@ function newGame(opts) {
     slots.forEach((sl, t) => { let c = sl.color; if (!c || !TEAM_COLORS[c]) { c = (def[sl.ally] || def[0]).find(k => !used.has(k)) || 'blue'; used.add(c); } sl.color = c; const C = TEAM_COLORS[c]; TEAMPAINT[t] = C.paint; TEAMCOL[t] = C.acc; MMCOL[t] = C.css; }); }
   if (typeof MODEL_CACHE !== 'undefined') for (const k in MODEL_CACHE) delete MODEL_CACHE[k];
   for (let t = 0; t < NP; t++) { const sl = slots[t]; G.players.push({ team: t, color: sl.color, name: sl.name || (sl.ai ? sl.diff : 'Player ' + (t + 1)), ally: sl.ally, start: sl.start, cr: 5000, pow: 0, gen: 0, use: 0, ai: !!sl.ai, diff: sl.diff || opts.diff,
-    gas: 150, fac: sl.fac || FAC_KEYS[(R() * FAC_KEYS.length) | 0], queues: { bld: [], def: [], inf: [], veh: [], air: [] }, ready: { bld: null, def: null }, stats: { kills: 0, lost: 0, mined: 0, built: 0 }, out: false, horde: !!sl.horde }); }
+    gas: 150, fac: sl.fac || FAC_KEYS[(R() * FAC_KEYS.length) | 0], queues: { bld: [], def: [], inf: [], veh: [], air: [] }, ready: { bld: null, def: null }, stats: { kills: 0, lost: 0, mined: 0, built: 0, dv: 0, lv: 0, pw: 0 }, cp: 0, pcd: {}, out: false, horde: !!sl.horde }); }
   G.players.forEach((P, t) => { if (P.horde) return;
     const [sx, sy] = G.starts[P.start], x = Math.round(sx - 1.5), y = Math.round(sy - 1.5), dx = sx < MW / 2 ? 1 : -1, dy = sy < MH / 2 ? 1 : -1;
     addB('hq', t, x, y, true);
@@ -802,7 +802,7 @@ function resvOf(P) { let r = 0; for (const cat of ['bld', 'def']) { if (P.ready[
 function aiThink(P) { const r = Math.max(0, Math.min(P.cr, resvOf(P))); P.cr -= r; P._rv = r; try { aiStep(P); } finally { P.cr += P._rv; P._rv = 0; if (P._rvG) { P.gas += P._rvG; P._rvG = 0; } } }
 // ---------- production ----------
 const POP_CAP = 100;
-function popOf(team) { let n = 0; for (const e of G.ents) if (e.team === team && e.kind === 'u' && e.t !== 'harv') n++; const P = G.players[team]; for (const c of ['inf', 'veh', 'air']) n += P.queues[c].filter(q => q.t !== 'harv').length; return n; }
+function popOf(team) { let n = 0; for (const e of G.ents) if (e.team === team && e.kind === 'u' && e.t !== 'harv' && !e.free) n++; const P = G.players[team]; for (const c of ['inf', 'veh', 'air']) n += P.queues[c].filter(q => q.t !== 'harv').length; return n; }
 function enqueue(team, t) {
   const P = G.players[team], cat = catOf(t);
   if (!avail(team, t)) return false;
@@ -1083,7 +1083,7 @@ function stepGame() {
     for (const e of G.ents) if (e.kind === 'b' && e.team === P.team && e.sell < 0 && G.time - e.born > 1.5) { const p = e.bal ? BALLISTA.pow : BT[e.t].pow; if (p > 0) gen += p * (0.5 + 0.5 * e.hp / e.mhp); else use -= p; }
     P.gen = Math.round(gen); P.use = use; P.pow = P.gen - use;
   }
-  stepMissiles();
+  stepMissiles(); if (G.f84) stepPowers();
   if (G.weather && G.time > G.weather.next) { G.weather.on = !G.weather.on; G.weather.next = G.time + (G.weather.on ? 60 : 180 + G.R() * 120); G.events.push({ e: 'weather', on: G.weather.on }); }
   for (const P of G.players) stepProduction(P);
   stepConstruction();
@@ -1100,7 +1100,7 @@ function stepGame() {
   // removal
   for (const e of G.ents) if (e.hp <= 0 && !e.dead) { e.dead = true; onDeath(e); }
   if (G.ents.some(e => e.dead)) { const hadB = G.ents.some(e => e.dead && e.kind === 'b'); G.ents = G.ents.filter(e => !e.dead); G.idDirty = true; if (hadB) G.bver++; }
-  for (const P of G.players) if (P.ai && !P.horde && typeof aiStep === 'function') aiThink(P);
+  for (const P of G.players) if (P.ai && !P.horde && typeof aiStep === 'function') { aiThink(P); if (G.f84 && typeof powerAI === 'function') powerAI(P); }
   if (G.end && typeof endlessStep === 'function') endlessStep(); // v7.0 Endless wave director
   if (G.tick % 6 === 0) updFog();
   if (G.tick % 15 === 0) {
@@ -1117,6 +1117,7 @@ function onDeath(e) {
   const P = G.players[e.team]; if (P) P.stats.lost++;
   if (e.cargo && e.cargo.length) { if (P) P.stats.lost += e.cargo.length; e.cargo = []; }
   if (e.lastHitBy != null && G.players[e.lastHitBy]) G.players[e.lastHitBy].stats.kills++;
+  killCredit(e);
   if (G.end && typeof endlessDeath === 'function') endlessDeath(e);
 }
 function stepBuilding(b) {
@@ -1129,6 +1130,7 @@ function stepBuilding(b) {
   if (b.t === 'extractor' && G.time - b.born > 1.5 && b.sell < 0) { const m = 1; P.gas += GAS_RATE * DT * m * (P.pow < 0 ? 0.5 : 1); b.gasT = (b.gasT || 0) + DT; }
   if (b.t === 'silo' && b.mq && G.time - b.born > 1.5 && P.pow >= 0) { b.mq.p += DT; if (b.mq.p >= MIS[b.mq.k].time) { b.mis = b.mq.k; b.mq = null; G.events.push({ e: 'misReady', team: b.team, k: b.mis }); } }
   if (!d.wpn || G.time - b.born < 1.5) return;
+  if (b.empT > G.time) { b.offline = true; b.tgt = null; return; } // v7.10.0 Thunder Pulse
   if (P.pow < 0 && (b.bal ? BALLISTA.pow : d.pow) < 0) { b.offline = true; return; } // offline (low power)
   b.offline = false;
   if (d.squad) { stepSquad(b); return; }
@@ -1213,7 +1215,7 @@ function combat(e, w, sight, mobile) {
 }
 const TESLA_RELAY = 4.2, TESLA_STACK = 1.25, TESLA_MAXC = 5;
 function fire(e, w, t) {
-  e.cd = w.cd * (0.9 + G.R() * 0.2);
+  e.cd = w.cd * (0.9 + G.R() * 0.2); if (e.hsT > G.time) e.cd *= POWERS.ger.rof;
   const z0 = e.kind === 'u' ? e.z : e.t === 'gtower' ? 1.6 : 0.8, tz = t.kind === 'u' ? t.z : 0.5;
   const shots = w.twin ? 2 : 1;
   if (w.chain) { // chain lightning: instant hit, arcs to nearby enemies with falloff
@@ -1270,6 +1272,7 @@ function damage(t, amt, w, team, src, spl) {
     if (spl) amt *= spl === 2 ? MAR.splash : MAR.splashDirect; // v6.2 marines were wiped by splash
     if (MAR.take[w.type]) amt *= MAR.take[w.type]; else if (MAR.plated[w.type]) amt *= 1 - MAR.plated[w.type] - MAR.drN * (t.nb || 0); }
   if (src && src.dmgM) amt *= src.dmgM; if (t.armM) amt *= t.armM; // v7.0 Endless wave scaling / elite units
+  if (G.f84) { if (src && src.vet && !src.elite) amt *= VET.dmg[src.vet]; if (t.vet && !t.elite) amt *= VET.arm[t.vet]; if (t.shT > G.time) amt *= POWERS.fra.arm; t.lbu = src && src.kind === 'u' ? src.id : null; }
   t.hp -= amt * DMG[w.type][armorOf(t)];
   t.lastHitBy = team; t.hitT = G.time;
   const TP = G.players[t.team]; if (TP && G.time - (TP.alertT || -99) > 12) { TP.alertT = G.time; G.events.push({ e: 'attacked', team: t.team, x: t.x, y: t.y, harv: t.t === 'harv' }); }
@@ -1288,6 +1291,7 @@ function angDiff(a, b) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; wh
 function stepUnit(u) {
   if (u.xfT != null) { const d0 = UT[u.t]; u.z += ((d0.air ? 2.6 : 0) - u.z) * 0.08; if (G.time < u.xfT) return; u.xfT = null; if (!d0.air) u.z = 0; if (u.xfGo) { const g = u.xfGo; u.xfGo = null; orderMove([u], g.x, g.y, g.am); } } // resume the move order given before the transform // v7.0 Raijin transforming (immobile, no fire)
   const d = UT[u.t];
+  if (u.empT > G.time) { u.tgt = null; return; } // v7.10.0 Thunder Pulse: systems down
   if (d.kami) { kamiStep(u, d); if (u.hp <= 0) return; }
   if (u.t === 'harv') harvest(u);
   if (d.engineer && u.order === 'derrick') { const dk = G.derricks[u.dk]; if (!dk || dk.owner === u.team) { u.order = 'idle'; }
@@ -1308,13 +1312,14 @@ function stepUnit(u) {
   if (d.medevac && (G.tick + u.id) % 15 === 0) medevacHeal(u);
   if (d.medevac && u.order === 'escort') escortStep(u, d); else if (u.spCap) u.spCap = null;
   if (d.marine && (G.tick + u.id) % 15 === 0) { let n = 0; for (const o of G.ents) if (o !== u && o.kind === 'u' && o.t === 'marine' && o.team === u.team && o.hp > 0 && dhypot(o.x - u.x, o.y - u.y) < MAR.rad && ++n >= MAR.cap) break; u.nb = n; }
+  if (u.vet === 3 && G.f84 && !u.elite && u.hp < u.mhp && G.time - (u.hitT || -99) > VET.rest) u.hp = Math.min(u.mhp, u.hp + u.mhp * VET.regen * DT);
   if (d.regen && u.hp < u.mhp) u.hp = Math.min(u.mhp, u.hp + d.regen * DT);
   if (d.air && u.hp < u.mhp && (G.tick + u.id) % 15 === 0 && (u.js === 'landed' || !u.path.length)) { for (const b of G.ents) if (b.t === 'airfield' && b.team === u.team && b.kind === 'b' && b.sell < 0 && b.hp > 0 && Math.abs(b.x - u.x) < 2.6 && Math.abs(b.y - u.y) < 2.1) { u.hp = Math.min(u.mhp, u.hp + u.mhp * 0.04); if (!(G.tick % 30)) G.events.push({ e: 'heal', x: u.x, y: u.y, src: b, rep: 1 }); break; } } // v6.2 Air Command repairs docked aircraft (8%/s)
   if (d.jet && jetStep(u, d)) return;
   if (d.siege && u.sg) siegeStep(u);
   if (u.order === 'move' && !u.path.length && !u.sgPath && !(u.wq && u.wq.length) && !d.air) { u.order = 'idle'; u.anchor = { x: u.x, y: u.y }; } // v6.2: an unreachable plain move must not leave a unit inert (no acquire while 'move')
   let engaged = !!(d.kami && u.tgt);
-  if (d.wpn && !(d.jet && u.ammo <= 0) && !(u.sg === 1 || u.sg === 3)) { const w = uW(u); engaged = combat(u, w, Math.max(d.sight, w.rng + 0.5), !u.sg); }
+  if (d.wpn && !(d.jet && u.ammo <= 0) && !(u.sg === 1 || u.sg === 3)) { const w = uW(u); engaged = combat(u, w, Math.max(d.sight, w.rng + 0.5), !u.sg); if (G.f84 && u.order === 'move' && d.turret && !d.siege && !u.sg) moveFire(u, w); }
   if (!engaged && u.order === 'attack') { u.order = 'idle'; u.anchor = { x: u.x, y: u.y }; }
   if (u.stance === 'hold' && u.guard && u.order === 'idle') u.anchor = u.guard;
   if (!engaged && u.order === 'idle' && !u.path.length && !u.sg && dhypot(u.x - u.anchor.x, u.y - u.anchor.y) > (u.stance === 'hold' ? 0.5 : 2.5) && u.t !== 'harv') { if (!G.r76) setPath(u, u.anchor.x, u.anchor.y);
@@ -1335,7 +1340,7 @@ function stepUnit(u) {
       const veh = d.armor !== 'inf';
       u.ang = turnTo(u.ang, want, (veh ? 4 : 10) * DT);
       const f = veh ? Math.max(0, dcos(angDiff(u.ang, want))) : 1;
-      const sp = Math.min(dist, (u.spCap || d.sp) * DT * f * (d.armor === 'inf' && u.underFire && G.time - u.underFire < 2 ? 1.2 : 1));
+      const sp = Math.min(dist, (u.spCap || d.sp) * (u.hsT > G.time ? POWERS.ger.sp : 1) * DT * f * (d.armor === 'inf' && u.underFire && G.time - u.underFire < 2 ? 1.2 : 1));
       const nx = u.x + dcos(u.ang) * sp, ny = u.y + dsin(u.ang) * sp;
       const ox = u.x, oy = u.y;
       if (d.air || !blk(nx, ny)) { u.x = nx; u.y = ny; }
@@ -1600,12 +1605,14 @@ function updFog() {
           for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(MW - 1, cx + r); x++) { const dd = (x + 0.5 - cx) * (x + 0.5 - cx) + (y + 0.5 - cy) * (y + 0.5 - cy);
             if (dd <= r2 && (G.tier[idx(x, y)] <= myT || dd < 4)) { v[idx(x, y)] = 1; sn[idx(x, y)] = 1; } }
       }
+      for (const z of G.zones) if (z.k === 'scan' && G.players[z.team].ally === myAlly) { const r = POWERS.scan.r; // v7.10.0 Recon Sweep sees everything, high ground too
+        for (let y = Math.max(0, Math.floor(z.y - r)); y <= Math.min(MH - 1, z.y + r); y++) for (let x = Math.max(0, Math.floor(z.x - r)); x <= Math.min(MW - 1, z.x + r); x++) if (dhypot(x + 0.5 - z.x, y + 0.5 - z.y) <= r) { v[idx(x, y)] = 1; sn[idx(x, y)] = 1; } }
     }
   }
 }
 function visibleTo(team, e) {
   if (!foe(e.team, team)) return true;
-  if (e.kind === 'u' && UT[e.t].stealthy && G.time - (e.lastFire || -9) > 2) { for (const o of G.ents) if (!foe(o.team, team) && Math.abs(o.x - e.x) < 3.2 && Math.abs(o.y - e.y) < 3.2 && dhypot(o.x - e.x, o.y - e.y) < 3.2) return true; return false; }
+  if (e.kind === 'u' && UT[e.t].stealthy && G.time - (e.lastFire || -9) > 2) { if (scanned(team, e.x, e.y)) return true; for (const o of G.ents) if (!foe(o.team, team) && Math.abs(o.x - e.x) < 3.2 && Math.abs(o.y - e.y) < 3.2 && dhypot(o.x - e.x, o.y - e.y) < 3.2) return true; return false; }
   const V = G.visT[team], S = G.seenT[team];
   if (e.kind === 'b') { for (let y = e.ty; y < e.ty + e.h; y++) for (let x = e.tx; x < e.tx + e.w; x++) if (S[idx(x, y)]) return true; return false; }
   return !!V[idx(Math.floor(e.x), Math.floor(e.y))];
@@ -1672,3 +1679,64 @@ function orderFormation(units, cx, cy, face) {
   return units.length;
 }
 function setStance(units, st) { for (const u of units) if (u.kind === 'u') { u.stance = st; if (st === 'hold') { u.guard = { x: u.x, y: u.y }; u.anchor = { x: u.x, y: u.y }; } else u.guard = null; } }
+// ===== v7.10.0 (replay flag f84): veterancy, Commander Powers, fire on the move =====
+// ---- veterancy + Command Points from fighting ----
+const valueOf = e => (e.kind === 'b' ? BT[e.t].cost + (e.bal ? BALLISTA.cost : 0) : UT[e.t].cost / (UT[e.t].batch || 1)) || 0;
+const addCp = (P, v) => { P.cp = Math.min(CPT.max, P.cp + v); };
+function killCredit(e) { // called once for every destroyed unit / building
+  if (e.sold || e.boom || e.lastHitBy == null) return; const K = G.players[e.lastHitBy], L = G.players[e.team]; if (!K || !L || !foe(K.team, L.team)) return;
+  const v = valueOf(e); K.stats.dv += v; L.stats.lv += v; if (!G.f84) return;
+  if (!K.horde && !K.out) addCp(K, v * CPT.kill); if (!L.horde && !L.out) addCp(L, v * CPT.loss);
+  const u = e.lbu != null ? byId(e.lbu) : null; if (!u || u.hp <= 0 || u.dead || K.horde || u.team !== K.team || UT[u.t].kami) return;
+  u.xp = (u.xp || 0) + v; u.kn = (u.kn || 0) + 1;
+  const base = Math.max(VET.min, UT[u.t].cost); let l = 0; while (l < 3 && u.xp >= base * VET.xp[l]) l++;
+  if (!u.elite && l > (u.vet || 0)) { u.vet = l; u.hp = Math.min(u.mhp, u.hp + u.mhp * VET.heal); G.events.push({ e: 'promote', team: u.team, u, l }); }
+  if (!K.mvp || u.xp >= K.mvp.xp) K.mvp = { id: u.id, t: u.t, xp: u.xp, k: u.kn, vet: u.vet || 0 };
+}
+// ---- fire on the move: a turret keeps shooting at what comes into range while the hull follows a plain move order ----
+function moveFire(u, w) {
+  let t = u.mt; if (t && (t.hp <= 0 || t.dead || !foe(t.team, u.team) || distTo(u, t) > w.rng + (t.kind === 'u' ? UT[t.t].r : 0))) t = u.mt = null;
+  if (!t && (G.tick + u.id) % 8 === 0) t = u.mt = acquire(u, w, w.rng);
+  if (!t) { u.tang = turnTo(u.tang, u.ang, 2 * DT); return; }
+  const want = datan2(t.y - u.y, t.x - u.x); u.tang = turnTo(u.tang, want, 5 * DT);
+  if (u.cd <= 0 && Math.abs(angDiff(u.tang, want)) < 0.25) { fire(u, w, t); u.cd *= MOVE_FIRE_CD; }
+}
+// ---- Commander Powers ----
+const peaceT = () => G.end ? 0 : G.opts.peace == null ? 180 : G.opts.peace;
+function scanned(team, x, y) { for (const z of G.zones) if (z.k === 'scan' && !foe(z.team, team) && dhypot(z.x - x, z.y - y) <= POWERS.scan.r) return true; return false; }
+function powerWhy(team, k, x, y) { // '' = ok, else the reason (shared by the HUD and the lockstep command)
+  const p = Object.prototype.hasOwnProperty.call(POWERS, k) ? POWERS[k] : null, P = G.players[team]; if (!G.f84 || !p || !P || P.out || P.horde || (p.fac && p.fac !== P.fac)) return 'bad';
+  if (!hasBuilt(team, 'hq') && !hasBuilt(team, 'cc')) return 'yard'; if (p.req && !hasBuilt(team, p.req)) return 'req';
+  if (p.off && G.time < peaceT()) return 'peace'; if (G.time < (P.pcd[k] || 0)) return 'cd'; if (P.cp < p.cost) return 'cp';
+  if (x == null) return ''; if (!(x >= 0 && y >= 0 && x < MW && y < MH)) return 'spot'; const i = idx(Math.floor(x), Math.floor(y));
+  if (p.vis && !G.visT[team][i]) return 'vis'; if (p.kind === 'swarm' && !G.seenT[team][i]) return 'vis';
+  if (p.kind === 'drop') { const f = nearFree(Math.floor(x), Math.floor(y), 2); if (getBlock()[idx(f[0], f[1])]) return 'spot'; } return ''; }
+function usePower(team, k, x, y) {
+  if (powerWhy(team, k, +x, +y)) return false; const p = POWERS[k], P = G.players[team]; x = +x; y = +y;
+  P.cp -= p.cost; P.pcd[k] = G.time + p.cd; P.stats.pw++;
+  const home = G.ents.find(e => e.team === team && e.kind === 'b' && (e.t === 'hq' || e.t === 'cc') && !e.con && e.hp > 0);
+  const z = { id: G.nid++, team, k, x, y, a: datan2(y - home.y, x - home.x), t0: G.time, n: 0 }; G.zones.push(z);
+  G.events.push({ e: 'power', team, k, x, y, a: z.a, z });
+  if (p.kind === 'haste') { for (const e of G.ents) if (e.kind === 'u' && e.team === team && e.hp > 0 && dhypot(e.x - x, e.y - y) <= p.r) e.hsT = G.time + p.dur; }
+  if (p.kind === 'swarm') for (let n = 0; n < p.sh; n++) { const u = addU(p.unit, team, home.x + (n % 4 - 1.5) * 0.7, home.y - 1 - (n >> 2) * 0.6); u.free = 1; const a = n * 2.39996, r = p.r * 0.7 * Math.sqrt(n / p.sh); orderMove([u], x + dcos(a) * r, y + dsin(a) * r, true); }
+  return true; }
+function powBlast(z, p, x, y) {
+  if (p.type === 'shell' && G.sm3) for (const b of G.sm3) if (foe(b.team, z.team) && dhypot(b.x - x, b.y - y) < SM3.r) { if (G.R() < SM3.p) { G.events.push({ e: 'icpt', x, y, z: 5, bx: b.x, by: b.y, team: b.team }); return; } break; } // SM-3 counterplay
+  const c = { x, y }; for (const e of G.ents) { if (e.hp <= 0 || !foe(e.team, z.team) || isAir(e)) continue; const d = distTo(c, e); if (d < p.splash) damage(e, p.dmg * (1 - 0.6 * d / p.splash), p, z.team, null); }
+  G.events.push({ e: 'pblast', k: z.k, x, y }); }
+function stepPowers() {
+  if (G.tick % 30 === 0) for (const P of G.players) if (!P.out && !P.horde) { let n = 0; for (const d of G.derricks) if (d.owner === P.team) n++; addCp(P, CPT.base + CPT.dk * n); }
+  if (!G.zones.length) return;
+  G.zones = G.zones.filter(z => { const p = POWERS[z.k], t = G.time - z.t0 - p.warn; if (t < 0) return true;
+    switch (p.kind) {
+      case 'shells': while (z.n < p.sh && t >= z.n * p.every) { z.n++; const a = G.R() * D_2PI, r = p.r * Math.sqrt(G.R()); powBlast(z, p, z.x + dcos(a) * r, z.y + dsin(a) * r); } return z.n < p.sh;
+      case 'run': while (z.n < p.sh && t >= z.n * p.every) { const f = (z.n / (p.sh - 1) - 0.5) * p.len; z.n++; powBlast(z, p, z.x + dcos(z.a) * f, z.y + dsin(z.a) * f); } return z.n < p.sh;
+      case 'burn': if (G.tick % 10 === 0) for (const e of G.ents) if (e.hp > 0 && foe(e.team, z.team) && !isAir(e) && distTo(z, e) < p.r) damage(e, p.dps / 3, p, z.team, null); return t < p.dur;
+      case 'emp': for (const e of G.ents) { if (e.hp <= 0 || !foe(e.team, z.team) || isAir(e) || distTo(z, e) > p.r) continue; if (e.kind === 'b' ? BT[e.t].wpn : UT[e.t].armor !== 'inf') e.empT = G.time + p.dur; damage(e, p.dmg, p, z.team, null); }
+        G.events.push({ e: 'pblast', k: z.k, x: z.x, y: z.y }); return false;
+      case 'drop': for (let n = 0; n < p.sh; n++) { const a = n * D_2PI / p.sh, f = nearFree(Math.floor(z.x + dcos(a) * 1.2), Math.floor(z.y + dsin(a) * 1.2), 6), u = addU(p.unit, z.team, f[0] + 0.5, f[1] + 0.5); u.free = 1; G.events.push({ e: 'unit', team: z.team, u }); }
+        G.events.push({ e: 'pblast', k: z.k, x: z.x, y: z.y }); return false;
+      case 'heal': if (G.tick % 15 === 0) for (const e of G.ents) if (e.hp > 0 && e.hp < e.mhp && !foe(e.team, z.team) && !e.con && (e.kind !== 'b' || e.sell < 0) && distTo(z, e) < p.r) e.hp = Math.min(e.mhp, e.hp + e.mhp * (e.kind === 'b' ? p.bpct : p.pct) * 0.5); return t < p.dur;
+      case 'shield': if (G.tick % 6 === 0) for (const e of G.ents) if (e.hp > 0 && !foe(e.team, z.team) && distTo(z, e) < p.r) e.shT = G.time + 0.4; return t < p.dur;
+      default: return t < (p.dur || 0); } });
+}

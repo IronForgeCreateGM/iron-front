@@ -21,7 +21,7 @@ function makeFlipbook() {
 }
 function glowTex() { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,.7)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); }
 class PSys {
-  constructor(n, additive, tex, flip) {
+  constructor(n, additive, tex, flip, streak) { // v7.10.0 streak: quads stretch along their screen-space velocity (sparks read as fast metal, not dots)
     this.n = n; this.i = 0;
     const base = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry();
     g.index = base.index; g.setAttribute('position', base.attributes.position); g.setAttribute('uv', base.attributes.uv);
@@ -41,6 +41,7 @@ class PSys {
           float sz = mix(iC.x, iC.y, 1.0 - (1.0-k)*(1.0-k));
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           float r = iC.z * (1.0 + t*0.4); vec2 o = position.xy * sz; o = vec2(o.x*cos(r) - o.y*sin(r), o.x*sin(r) + o.y*cos(r));
+          ${streak ? 'vec2 vd = (modelViewMatrix * vec4(iB.xyz + vec3(0.0, -iC.w * t, 0.0), 0.0)).xy; float vl = length(vd); if (vl > 0.05) { vd /= vl; o = vd * position.x * (iC.x + vl * 0.07) * (1.0 - k * 0.6) + vec2(-vd.y, vd.x) * position.y * iC.x; }' : ''}
           mv.xy += o; gl_Position = projectionMatrix * mv; vUv = uv; vCol = iD; }`,
       fragmentShader: `uniform sampler2D uTex; uniform vec3 uLight; varying vec2 vUv; varying vec4 vCol; varying float vK;
         void main(){ vec4 tx;
@@ -52,20 +53,22 @@ class PSys {
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = additive ? 9 : 8; R3.scene.add(this.mesh); this.dirty = false;
   }
   spawn(x, y, z, vx, vy, vz, life, s0, s1, r, g, b, a, grav, rot) {
-    const i = this.i++ % this.n, j = i * 4;
+    if (!this.dirty) this.d0 = this.i; const i = this.i++ % this.n, j = i * 4; this.end = Math.max(this.end || 0, R3.uTime.value + life);
     this.A[j] = x; this.A[j + 1] = z; this.A[j + 2] = y; this.A[j + 3] = R3.uTime.value;
     this.B[j] = vx; this.B[j + 1] = vz; this.B[j + 2] = vy; this.B[j + 3] = life;
     this.C[j] = s0; this.C[j + 1] = s1; this.C[j + 2] = rot != null ? rot : (Math.random() - 0.5) * 6; this.C[j + 3] = grav || 0;
     this.D[j] = r; this.D[j + 1] = g; this.D[j + 2] = b; this.D[j + 3] = a; this.dirty = true;
   }
-  update() { if (!this.dirty) return; this.aA.needsUpdate = this.aB.needsUpdate = this.aC.needsUpdate = this.aD.needsUpdate = true; this.dirty = false; }
+  update() { // v7.10.0: draw nothing when every particle has died, never draw slots that were not used yet, and upload only the slots written since the last frame (phones)
+    this.mesh.visible = R3.uTime.value < (this.end || 0); this.mesh.geometry.instanceCount = Math.min(this.i, this.n); if (!this.dirty) return; const n = this.i - this.d0, o = this.d0 % this.n, part = n < this.n && o + n <= this.n;
+    for (const a of [this.aA, this.aB, this.aC, this.aD]) { a.updateRange.offset = part ? o * 4 : 0; a.updateRange.count = part ? n * 4 : -1; a.needsUpdate = true; } this.dirty = false; }
 }
 const FX = {};
 function buildFx3() {
   const flip = makeFlipbook(), gl = glowTex();
   FX.smoke = new PSys(5000, false, flip, true);
   FX.fire = new PSys(4000, true, flip, true);
-  FX.spark = new PSys(3000, true, gl, false);
+  FX.spark = new PSys(3000, true, gl, false); FX.streak = new PSys(1600, true, gl, false, true);
   FX.mul = 1;
   // debris
   const B = new MB(0); B.box('d', 1, 1, 1, 0x3a3a3a, PBR.DARKM, 0, 0, 0, { bevel: 0.15 }); FX.debrisGeo = B.build().d;
@@ -95,16 +98,17 @@ const _m4 = typeof THREE !== 'undefined' ? new THREE.Matrix4() : null, _q = type
 const rnd = (a) => (Math.random() - 0.5) * a;
 function puff(x, y, z, size, life, shade, alpha, rise) { FX.smoke.spawn(x, y, z, rnd(0.4), rnd(0.4), rise != null ? rise : 0.5 + Math.random() * 0.5, life, size * 0.6, size * 1.8, shade, shade * 0.97, shade * 0.93, alpha * 0.8, -0.05); }
 function flash(x, y, z, size, r, g, b) { FX.spark.spawn(x, y, z, 0, 0, 0, 0.09, size, size * 1.3, r, g, b, 1, 0, 0); }
-function sparks(x, y, z, n, sp) { for (let i = 0; i < n * FX.mul; i++) FX.spark.spawn(x, y, z, rnd(sp), rnd(sp), Math.random() * sp * 0.8, 0.3 + Math.random() * 0.4, 0.06, 0.02, 1, 0.75, 0.35, 1, 9, 0); }
+function sparks(x, y, z, n, sp) { for (let i = 0; i < n * FX.mul; i++) FX.streak.spawn(x, y, z, rnd(sp * 1.7), rnd(sp * 1.7), (0.3 + Math.random()) * sp * 0.9, 0.22 + Math.random() * 0.32, 0.07, 0.03, 1, 0.72, 0.32, 1, 11, 0); }
+// v7.10.0: hot white core -> short fire -> dark smoke that drifts off. Fewer, shorter fireballs than before, so the units inside a big fight stay readable.
 function explosion3(x, y, z, size) {
-  const n = Math.round((8 + size * 10) * FX.mul);
-  flash(x, y, z + 0.3, size * 2.6, 1, 0.85, 0.6);
-  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, sp = (0.5 + Math.random()) * size * 1.6;
-    FX.fire.spawn(x + rnd(size * 0.4), y + rnd(size * 0.4), z + 0.15 + Math.random() * 0.2 * size, Math.cos(a) * sp, Math.sin(a) * sp, Math.random() * 1.8 * size, 0.35 + Math.random() * 0.4, size * 0.5, size * 1.4, 1, 0.45 + Math.random() * 0.25, 0.12, 0.9, -1.5); }
-  for (let i = 0; i < n * 0.8; i++) puff(x + rnd(size), y + rnd(size), z + 0.3 + Math.random() * 0.4 * size, size * (0.7 + Math.random() * 0.6), 1.6 + Math.random() * 1.8, 0.13 + Math.random() * 0.1, 0.8, 0.5 + Math.random() * 0.9);
-  sparks(x, y, z + 0.2, 6 + size * 8, 5 * size);
-  if (size >= 0.8) debris(x, y, z + 0.3, Math.round(size * 5), 0x3a3634, size > 1.2);
-  scorch3(x, y, size * 1.6); ring(x, y, size * 2.2);
+  const n = Math.round((5 + size * 7) * FX.mul);
+  { const q = typeof IF_MOTION !== 'undefined' && IF_MOTION.reduced() ? 0.35 : 0.75; flash(x, y, z + 0.3, size * 1.6, q, q * 0.8, q * 0.5); } FX.spark.spawn(x, y, z + 0.25, 0, 0, 0, 0.2, size * 1.2, size * 1.8, 0.7, 0.36, 0.13, 0.7, 0, 0); // kept small and warm: a big battle must not strobe
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, sp = (0.7 + Math.random()) * size * 2.1;
+    FX.fire.spawn(x + rnd(size * 0.35), y + rnd(size * 0.35), z + 0.12 + Math.random() * 0.2 * size, Math.cos(a) * sp, Math.sin(a) * sp, Math.random() * 2.1 * size, 0.22 + Math.random() * 0.26, size * 0.42, size * 1.05, 1, 0.42 + Math.random() * 0.22, 0.1, 0.85, -1.5); }
+  for (let i = 0; i < n * 0.75; i++) puff(x + rnd(size * 0.9), y + rnd(size * 0.9), z + 0.3 + Math.random() * 0.4 * size, size * (0.55 + Math.random() * 0.5), 1.3 + Math.random() * 1.6, 0.13 + Math.random() * 0.1, 0.62, 0.7 + Math.random() * 1.0);
+  sparks(x, y, z + 0.2, 7 + size * 11, 4.5 * size + 1);
+  if (size >= 0.8) debris(x, y, z + 0.3, Math.round(size * 6), 0x3a3634, size > 1.2);
+  scorch3(x, y, size * 1.6); if (size > 0.6) ring(x, y, size * 2.4);
 }
 function vring(x, y, z, ang, s) { const r = FX.vrings.find(r => r.t <= 0) || FX.vrings[0]; r.t = 0.4; r.s = s; r.m.visible = true; r.m.position.set(x + Math.cos(ang) * 0.5, z, y + Math.sin(ang) * 0.5); r.m.rotation.set(0, Math.PI / 2 - ang, 0); }
 function ring(x, y, s) { const r = FX.rings.find(r => r.t <= 0) || FX.rings[0]; r.t = 0.45; r.s = s; r.m.visible = true; r.m.position.set(x, heightAt(x, y) + 0.12, y); }
@@ -113,7 +117,7 @@ function debris(x, y, z, n, col, burn) {
   for (let k = 0; k < n * FX.mul; k++) { const d = FX.dList[FX.dIdx++ % FX.dList.length]; d.life = 1.6 + Math.random() * 1.2; d.p.set(x, z, y); d.v.set(rnd(6), 3 + Math.random() * 4.5, rnd(6)); d.r.set(Math.random() * 6, Math.random() * 6, 0); d.s = 0.05 + Math.random() * 0.13; d.burn = burn && Math.random() < 0.5; }
 }
 function updFx(dt) {
-  FX.smoke.update(); FX.fire.update(); FX.spark.update();
+  FX.smoke.update(); FX.fire.update(); FX.spark.update(); FX.streak.update();
   let dn = false;
   FX.dList.forEach((d, i) => { if (d.life <= 0) { if (d.was) { FX.debris.setMatrixAt(i, _m4.makeScale(0, 0, 0)); d.was = false; dn = true; } return; }
     d.was = true; dn = true; d.life -= dt; d.v.y -= 13 * dt; d.p.addScaledVector(d.v, dt); d.r.x += dt * 7; d.r.y += dt * 5;
@@ -135,7 +139,7 @@ function updFx(dt) {
     const k = p.kind === 'bullet' || p.kind === 'snipe' || p.kind === 'gat' ? 'tracer' : p.kind === 'cannon' || p.kind === 'bomb' ? 'shell' : p.kind === 'aam' ? 'rocket' : p.kind; const im = FX.proj[k]; if (!im || cnt[k] >= 400) continue;
     const BIG = p.w && p.w.big; if (BIG && Math.hypot(p.x - p.sx, p.y - p.sy) < 3.2) continue;
     const gz = heightAt(p.x, p.y) * (p.tz > 1.5 ? 0.3 : 1) + p.z + (BIG ? 0.5 : 0), ang = Math.atan2(p.ty - p.y, p.tx - p.x);
-    _e.set(0, -ang, 0); _q.setFromEuler(_e); im.setMatrixAt(cnt[k]++, _m4.compose(_v.set(p.x, gz, p.y), _q, BIG ? _s.set(2.4, 2.4, 2.4) : _s.set(1, 1, 1)));
+    _e.set(0, -ang, 0); _q.setFromEuler(_e); im.setMatrixAt(cnt[k]++, _m4.compose(_v.set(p.x, gz, p.y), _q, BIG ? _s.set(2.4, 2.4, 2.4) : k === 'tracer' ? _s.set(p.kind === 'snipe' ? 3.2 : 1.7, 1.7, 1.7) : k === 'shell' ? _s.set(1.9, 1.15, 1.15) : _s.set(1.15, 1.15, 1.15)));
     if (BIG) { for (let i = 0; i < 3 * FX.mul; i++) FX.fire.spawn(p.x - Math.cos(ang) * i * 0.12, p.y - Math.sin(ang) * i * 0.12, gz, 0, 0, 0, 0.35, 0.22, 0.06, 1, 0.75, 0.35, 1, 0, 0); if (Math.random() < 0.6 * FX.mul) puff(p.x, p.y, gz, 0.12, 1.0, 0.7, 0.3, 0.05); }
     if ((p.kind === 'rocket' || p.kind === 'aam') && Math.random() < 0.9 * FX.mul) puff(p.x, p.y, gz, 0.1, 0.8, 0.42, 0.4, 0.2);
     if ((p.kind === 'shell') && Math.random() < 0.7 * FX.mul) FX.fire.spawn(p.x, p.y, gz, 0, 0, 0, 0.25, 0.15, 0.05, 1, 0.6, 0.3, 0.8, 0, 0);

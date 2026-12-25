@@ -175,6 +175,30 @@ const GT_SQUAD = { w: ['rifle', 'snipe', 'rocket', 'marine'], rng: 1.5 };
 // v7.0.2 Ballista Tower: a guard tower upgrade (select it, pay, wait). The sniper + rocketeer crew the ballista; the rifleman and Iron Marine stay as close guard.
 const BALLISTA = { n: 'Ballista Tower', cost: 1400, gas: 150, time: 20, hp: 1800, pow: -40, req: 'tech', w: ['bolt', 'rifle', 'marine'] };
 const XFORM = { t: 1.5, cd: 3 };         // v7.0 Raijin transform time / cooldown (s)
+// ===== v7.10.0 (replay flag f84): veterancy, Commander Powers, fire on the move. Same rules and prices for people and bots. =====
+// Veterancy: a unit earns XP equal to the cost of what it destroys. Ranks at 1x / 2.5x / 5x its own cost (at least $250): more damage, less damage taken,
+// a 20% patch-up on promotion; Aces also repair themselves when out of combat.
+const VET = { xp: [1, 2.5, 5], min: 250, dmg: [1, 1.1, 1.2, 1.35], arm: [1, 0.93, 0.86, 0.78], heal: 0.2, regen: 0.012, rest: 5, n: ['', 'Veteran', 'Elite', 'Ace'] };
+// Command Points: a trickle, more per oil derrick / outpost held (map control), a share of every enemy value destroyed and a smaller share of own losses (comeback).
+const CPT = { max: 100, base: 0.1, dk: 0.05, kill: 1 / 250, loss: 1 / 600 };
+const MOVE_FIRE_CD = 1.35; // turreted vehicles shoot while driving, 35% slower than standing still
+// kind: scan | heal | shells | run | burn | shield | haste | drop | swarm | emp. off = offensive (locked during peace time). vis = the target must be in sight right now.
+// warn = seconds between the call and the first hit; the danger ring is shown to EVERY player, so armies can move out.
+const POWERS = {
+  scan: { n: 'Recon Sweep', ic: '📡', kind: 'scan', cost: 12, cd: 25, r: 9, dur: 12, warn: 0, desc: 'Reveals an area anywhere on the map for 12 s, stealth units included. Scout first, then call a strike on what you see.' },
+  fix: { n: 'Field Repair', ic: '🔧', kind: 'heal', cost: 30, cd: 45, r: 5, dur: 8, warn: 0, pct: 0.045, bpct: 0.02, desc: 'Repairs friendly units (36% HP) and buildings (16% HP) in the area over 8 s. Turns a losing fight around.' },
+  barr: { n: 'Artillery Barrage', ic: '💥', kind: 'shells', cost: 40, cd: 60, r: 3.4, warn: 3, sh: 11, every: 0.32, dmg: 200, type: 'shell', splash: 1.6, off: 1, vis: 1, req: 'factory', desc: '11 heavy shells on a spot you can see, after a 3 s warning. Breaks up clumped armies and artillery lines. SM-3 batteries can shoot shells down.' },
+  usa: { n: 'Precision Airstrike', ic: '✈', kind: 'run', fac: 'usa', cost: 60, cd: 100, r: 5, warn: 2.5, sh: 8, every: 0.11, len: 9, dmg: 420, type: 'bomb', splash: 1.7, off: 1, vis: 1, req: 'tech', desc: 'A bomber run lays 8 bombs in a line across the target. Devastating against buildings and columns of tanks.' },
+  rus: { n: 'Rocket Storm', ic: '🚀', kind: 'shells', fac: 'rus', cost: 65, cd: 110, r: 5.6, warn: 3, sh: 30, every: 0.16, dmg: 190, type: 'shell', splash: 1.5, off: 1, vis: 1, req: 'tech', desc: '30 rockets saturate a wide area for 5 s. Nothing that stays inside is safe.' },
+  fra: { n: 'Bastion Protocol', ic: '🛡', kind: 'shield', fac: 'fra', cost: 50, cd: 100, r: 7, dur: 14, warn: 0, arm: 0.45, req: 'tech', desc: 'Friendly units and buildings in the area take 55% less damage for 14 s. Hold the line, then hit back.' },
+  ger: { n: 'Blitzkrieg', ic: '⚡', kind: 'haste', fac: 'ger', cost: 50, cd: 100, r: 6, dur: 14, warn: 0, sp: 1.4, rof: 0.7, req: 'tech', desc: 'Your units in the area move 40% faster and fire 43% faster for 14 s. Made for the decisive push.' },
+  bra: { n: 'Marine Drop', ic: '🪂', kind: 'drop', fac: 'bra', cost: 65, cd: 110, r: 3, warn: 3, sh: 5, unit: 'marine', off: 1, vis: 1, req: 'tech', desc: '5 Iron Marines parachute onto open ground you can see, 3 s after the call. They do not count towards the unit cap.' },
+  irn: { n: 'Drone Swarm', ic: '🛸', kind: 'swarm', fac: 'irn', cost: 60, cd: 110, r: 4, warn: 0, sh: 8, unit: 'drone', off: 1, req: 'tech', desc: '8 kamikaze drones launch from your base and dive on the target area. Anti-air can shoot them down. They do not count towards the unit cap.' },
+  chn: { n: 'Dragon Fire', ic: '🔥', kind: 'burn', fac: 'chn', cost: 55, cd: 100, r: 3.8, dur: 9, warn: 2, dps: 58, type: 'fire', off: 1, vis: 1, req: 'tech', desc: 'Sets the ground ablaze for 9 s. Burns infantry and buildings and shuts a pass or bridge to everyone who will not pay for it.' },
+  jpn: { n: 'Thunder Pulse', ic: '🌩', kind: 'emp', fac: 'jpn', cost: 60, cd: 110, r: 4.6, dur: 6, warn: 2, dmg: 130, type: 'zap', off: 1, vis: 1, req: 'tech', desc: 'An EMP strike: vehicles and defenses in the area shut down for 6 s and take lightning damage. Infantry is hurt but keeps fighting.' },
+};
+const POW_COMMON = ['scan', 'fix', 'barr'];
+const powersOf = fac => POWERS[fac] ? POW_COMMON.concat(fac) : POW_COMMON.slice();
 // ===== deterministic math (lockstep): only + - * / and sqrt (IEEE-exact) =====
 let ME = 0; // local player index (UI/render perspective)
 const D_PI = 3.141592653589793, D_2PI = 6.283185307179586, D_HPI = 1.5707963267948966;

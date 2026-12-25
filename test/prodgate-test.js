@@ -38,5 +38,5 @@ const ul = fs.readFileSync(path.join(root, 'js/unlock.js'), 'utf8');
 ok(/if \(window\.IF_PROD\) \{[^}]*\}\s*\n\s*else if \(qs\.get\('unlock'\) === '1'\)/.test(ul), 'unlock.js ignores ?unlock= when IF_PROD (web stays unlocked via unlockGateActive, the app stays gated)');
 ok(/function unlockGateActive\(\) \{[\s\S]{0,200}UNLOCK\.forceGate \|\| unlockIsNative\(\)/.test(ul), 'web stays fully unlocked: gate only for native or an explicit non-production ?unlock=0');
 const ver = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
-ok(/^7\.9\.\d+$/.test(ver) && html.includes('js/prodgate.js?v=' + ver), 'prodgate.js version query matches package.json ' + ver);
+ok(/^7\.\d+\.\d+$/.test(ver) && html.includes('js/prodgate.js?v=' + ver), 'prodgate.js version query matches package.json ' + ver);
 console.log(fail ? 'PRODGATE FAIL (' + fail + ')' : 'PRODGATE OK'); process.exit(fail ? 1 : 0);

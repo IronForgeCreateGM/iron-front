@@ -1486,3 +1486,31 @@ function ref8Ok(t, x, y, d, g, RL) {
   if (t === 'refinery') { for (let yy = y - 2; yy < y + d.h; yy++) for (let xx = x - 2; xx < x + d.w + 2; xx++) if (inb(xx, yy) && g[idx(xx, yy)] === 2) return false; return true; }
   for (const r of RL) { const rx = r.tx, ry = r.ty; if (x < rx + 5 && x + d.w > rx - 2 && y < ry + 3 && y + d.h > ry - 2) return false; }
   return true; }
+// ===== v7.10.0 (replay flag f84): bots use Commander Powers. Same Command Points, prices, cooldowns and sight rules as a player (usePower checks them all);
+// a bot only looks at what its own side can see. Easy never calls strikes: it only patches up its own troops, late. Medium waits, needs a juicier target and leaves gaps.
+const PW84 = { easy: { after: 720, gap: 120, off: 0, min: 1e9, fix: 2600 }, normal: { after: 330, gap: 70, off: 1, min: 3600, fix: 2200 }, hard: { after: 0, gap: 14, off: 1, min: 2400, fix: 1600 } };
+const pw84Of = P => PW84[P.diff] || PW84.hard;
+function hot84(list, r, val) { // best circle of radius r centred on one of the entities: { x, y, v } (at most 28 centres tried, spread over the list)
+  let best = null; const step = Math.max(1, Math.ceil(list.length / 28)), V = list.map(val);
+  for (let i = 0; i < list.length; i += step) { const c = list[i]; let v = 0, sx = 0, sy = 0; for (let k = 0; k < list.length; k++) { const e = list[k]; if (dhypot(e.x - c.x, e.y - c.y) <= r) { v += V[k]; sx += e.x * V[k]; sy += e.y * V[k]; } }
+    if (v > 0 && (!best || v > best.v)) best = { x: sx / v, y: sy / v, v }; }
+  return best; }
+function powerAI(P) {
+  if ((G.tick + P.team * 7) % 30 || P.out) return; const S = P.aiS, K = pw84Of(P); if (!S || SIOFF.f84 || P.f84Off || G.time < K.after || G.time < (S.pw84 || 0) || P.cp < POWERS.scan.cost) return;
+  const T = P.team, sig = POWERS[P.fac], can = k => !powerWhy(T, k), go = (k, q) => { if (!usePower(T, k, Math.max(0.5, Math.min(MW - 0.5, q.x)), Math.max(0.5, Math.min(MH - 0.5, q.y)))) return false; S.pw84 = G.time + K.gap; return true; };
+  const mine = [], foes = []; for (const e of G.ents) { if (e.hp <= 0 || e.dead) continue; if (e.team === T) { if (e.kind === 'u' && UT[e.t].wpn) mine.push(e); } else if (foe(e.team, T) && !(e.kind === 'u' && isAir(e)) && e.t !== 'wall' && e.t !== 'gate' && visibleTo(T, e) && G.visT[T][idx(Math.floor(e.x), Math.floor(e.y))]) foes.push(e); }
+  const lost = u => UT[u.t].cost * (1 - u.hp / u.mhp), fight = mine.filter(u => G.time - (u.hitT || -99) < 4 || (u.tgt && u.tgt.hp > 0 && G.time - (u.lastFire || -99) < 3));
+  // 1) save the army: field repair where the most value can be put back
+  if (can('fix')) { const h = hot84(mine.filter(u => u.hp < u.mhp * 0.75), POWERS.fix.r, lost); if (h && h.v > K.fix && go('fix', h)) return; }
+  // 2) the faction's own power
+  if (can(P.fac) && (K.off || !sig.off)) {
+    const hit = e => (e.kind === 'b' ? BT[e.t].cost * 0.55 * (DMG[sig.type || 'shell'].bldg || 0) : UT[e.t].cost * (e.hp / e.mhp) * (DMG[sig.type || 'shell'][UT[e.t].armor] || 0));
+    if (sig.kind === 'shield' || sig.kind === 'haste') { const h = hot84(fight, sig.r, e => UT[e.t].cost); if (h && h.v > K.min * 1.4 && foes.some(f => dhypot(f.x - h.x, f.y - h.y) < 14) && go(P.fac, h)) return; }
+    else if (sig.kind === 'drop') { const soft = foes.filter(f => (f.t === 'harv' || f.t === 'refinery' || f.t === 'extractor' || f.t === 'power') && !foes.some(o => (o.kind === 'b' ? BT[o.t].wpn : UT[o.t].wpn) && dhypot(o.x - f.x, o.y - f.y) < 8))[0], h = soft || hot84(fight, 6, e => UT[e.t].cost); if (h && (soft || h.v > K.min) && go(P.fac, h)) return; }
+    else if (sig.kind === 'emp') { const h = hot84(foes.filter(e => e.kind === 'b' ? BT[e.t].wpn : UT[e.t].armor !== 'inf' && UT[e.t].wpn), sig.r, e => (e.kind === 'b' ? BT[e.t].cost : UT[e.t].cost)); if (h && h.v > K.min * 1.3 && fight.length > 3 && go(P.fac, h)) return; }
+    else { const h = hot84(foes, sig.kind === 'run' ? 4 : sig.r, sig.kind === 'swarm' ? e => valueOf(e) * (e.kind === 'b' ? 0.5 : 1) : hit); if (h && h.v > K.min && go(P.fac, h)) return; } }
+  // 3) barrage: only when the points are not needed for the faction power
+  if (K.off && can('barr') && (P.cp >= sig.cost || G.time < (P.pcd[P.fac] || 0) - 25 || !hasBuilt(T, sig.req))) { const h = hot84(foes, POWERS.barr.r, e => e.kind === 'b' ? BT[e.t].cost * 0.5 : UT[e.t].cost * (e.hp / e.mhp)); if (h && h.v > K.min * 0.9 && go('barr', h)) return; }
+  // 4) points about to overflow: look at a remembered enemy building (or start position) so the next strike has a target
+  if (K.off && P.cp > 88 && can('scan') && !foes.length) { const kb = [...S.known.values()].filter(b => b.hp > 0), st = G.starts[(G.players[S.eTeam] || G.players[0]).start], q = kb.length ? kb[(G.R() * kb.length) | 0] : { x: st[0], y: st[1] }; go('scan', q); }
+}

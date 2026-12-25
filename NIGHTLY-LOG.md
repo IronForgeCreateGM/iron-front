@@ -1,3 +1,8 @@
+## 2026-12-25 (day, pull request, NOT live yet): v7.10.0 Commander Powers + veterans + battlefield feel
+- **What players see:** see README "v7.10.0". New rules (veterancy, Commander Powers, tanks shooting while driving) apply to everyone, bots included, with no bonuses. Easy bots never call strikes.
+- **Technical:** replay flag f84 (default on for new games, 0 for old replays). det73/det74/spawn-det run with f84 off and must match v7.9.44. New files js/command.js, js/career.js, js/music.js, js/gfx/juice.js. The home and title release-note walls were cut to three lines; the full list lives in this log.
+- **Needs a person:** a listen on real speakers (levels were measured, not heard), a feel check on a real iPhone, and a balance opinion on the eight faction powers (POWERS in js/data.js).
+
 ## 2026-11-14 (nightly, started 12:21 AM PT): v7.9.5 Quick Match host migration LIVE
 - **What players see:** In a Quick Match, if the host leaves mid-match the game no longer ends for everyone. The remaining phones pick a new host (the lowest player id) and keep playing together. Any turns that were missed are sent again so nobody drifts out of sync, and the old host's seat is taken over by the AI. If the new host also leaves, it hands over again. If only one human is left, that player keeps going offline against the AI. Room (non-Quick-Match) games behave as before.
 - **Technical:** branch v795r, commits 6a6e10a (host migration + hostmig-test + quickmatch step 7), 8040b28 (cap the trusted extra turn tail at 90 ticks), a06b8b6 (GAME-CENTER.md), aac0d2f (version bump v7.9.5). Built on live v7.9.4 1b1c18a. No sim, AI, unit-stat or map changes.
