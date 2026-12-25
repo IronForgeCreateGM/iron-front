@@ -67,6 +67,7 @@ function glbSync(o, e) { // called once per frame per visible building (render.j
 // so each glb part node is baked into one geometry: colour = material colour (team-recoloured), pbr attr = (metal, rough, emissive).
 // v7.6.4: 'drone' left out on purpose: the Iran Shahed uses the original v7.0 procedural design again (models.js drone), drawn bigger in render.js.
 GLB.UNITS = new Set(['heavy', 'scout', 'harv', 'arty', 'aa', 'tsar', 'jet', 'intercept', 'bomber', 'stealth', 'medevac', 'gunship', 'rifle', 'rocketeer', 'engineer', 'sniper', 'kommando', 'marine', 'titan', 'raijin', 'raijinJ', 'colossus']);
+GLB.HULL = { Hull: 0.62, HullDark: 0.4, Canvas: 0.4 }; // share of team colour mixed into ground-vehicle hull materials (tracks, guns and steel stay as modelled)
 function glbUnitFile(t) { return 'u_' + t + (glbLod() ? '_lod1' : ''); }
 function glbBake(meshes, rel, team, air) { // meshes -> one non-indexed geometry with position/normal/color/pbr (rel: Matrix4 inverse of part frame)
   // air: aircraft are centred on y=0, so pbr.z gets a tiny 0.005 marker that turns off the shader's ground-dirt band, and team paint is pushed toward the bright team colour so sides read from RTS zoom
@@ -76,6 +77,7 @@ function glbBake(meshes, rel, team, air) { // meshes -> one non-indexed geometry
     g.applyMatrix4(m4.multiplyMatrices(rel, m.matrixWorld)); if (!g.attributes.normal) g.computeVertexNormals();
     const mt = m.material, n = g.attributes.position.count, col = new Float32Array(n * 3), pb = new Float32Array(n * 3);
     if (mt.name === 'TeamColor') { c.setHex(TEAMPAINT[team]); c.lerp(GLB.c2.setHex(TEAMCOL[team]), air ? 0.6 : 0.45); } else if (mt.name === 'TeamColor_Glow') c.setHex(TEAMCOL[team]); else c.copy(mt.color);
+    if (!air && GLB.HULL[mt.name]) c.lerp(GLB.c2.setHex(TEAMCOL[team]), GLB.HULL[mt.name]); // v7.10.0: the camo hulls of two teams were the same brown at RTS zoom
     const em = mt.emissive && (mt.emissive.r + mt.emissive.g + mt.emissive.b) > 0.05 ? Math.min(1.6, mt.emissiveIntensity || 1) : 0;
     if (em) c.lerp(mt.emissive, 0.5);
     const vc = g.attributes.color; // baked AO / dust / edge wear from Blender (COLOR_0, stored x0.5), multiplied into the material colour

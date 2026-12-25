@@ -8,6 +8,7 @@
 - **Veterans.** A unit earns XP equal to the cost of what it destroys: Veteran, Elite, Ace (+10/20/35% damage, 7/14/22% less damage taken). Aces repair themselves out of combat.
 - **Tanks shoot while driving.** Turreted vehicles fire at what they pass on a plain move order (35% slower than standing still). Infantry and artillery still have to stop.
 - **Feel.** Wrecks and flying turrets, aircraft that fall out of the sky, buildings that cave in, smaller and shorter fireballs so you can see your units, a damage trail on health bars, camera shake only for blasts near the view, all-new layered sound with stereo and distance, and battle music that follows the fight (Settings > Music).
+- **Red looks red.** Tanks and other ground vehicles now wear their team colour on the whole hull. Before, both sides' tanks were the same brown from normal zoom.
 - **Controls.** Control group chips, `Shift`+number adds to a group, `Space` jumps to the last event, the wheel zooms to the cursor, `Ctrl`+right-click attack-moves on the minimap too.
 - **One more game.** Quick Battle, a Daily Operation, Rematch and "next challenge" on the result screen, a grade, medals, unit of the match and a career rank. Kept on this device only.
 - **Bots** use the same powers with the same points, prices and sight rules. Easy never calls a strike.
