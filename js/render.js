@@ -114,7 +114,7 @@ function gcannonBlast(s, p) {
   for (const sd of [1, -1]) for (let i = 0; i < 6 * m; i++) { const v = 2.5 + Math.random() * 2.5; FX.fire.spawn(p.x - c * 0.25, p.y - sn * 0.25, p.z, px * sd * v + c * 0.6, py * sd * v + sn * 0.6, rnd(0.5), 0.2, 0.2, 0.55, 1, 0.7, 0.3, 1, 0); puff(p.x - c * 0.2 + px * sd * 0.5, p.y - sn * 0.2 + py * sd * 0.5, p.z, 0.45, 2.2, 0.62, 0.55, 0.3); }
   for (let i = 0; i < 12 * m; i++) puff(p.x + c * (0.4 + Math.random() * 2.2) + rnd(0.6), p.y + sn * (0.4 + Math.random() * 2.2) + rnd(0.6), p.z + rnd(0.3), 0.6, 2.8, 0.58, 0.55, 0.35);
   for (let i = 0; i < 18 * m; i++) { const a = Math.random() * 6.28, r = 1.3 + Math.random() * 0.9; puff(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r, heightAt(s.x, s.y) + 0.15, 0.45, 2.2, G.desert ? 0.75 : 0.55, 0.45, 0.15); }
-  if (typeof vring === 'function') vring(p.x, p.y, p.z, s.tang, 2.4); ring(p.x, p.y, 2.4); shake(0.28);
+  if (typeof vring === 'function') vring(p.x, p.y, p.z, s.tang, 2.4); ring(p.x, p.y, 2.4); shake(0.28, s.x, s.y);
 }
 function handleEvents() {
   const zfl = (x, y, z, sz, r, g, b) => FX.spark.spawn(x, y, z, 0, 0, 0, 0.26, sz, sz * 1.2, r, g, b, 1, 0, 0);
@@ -130,7 +130,8 @@ function handleEvents() {
       case 'fire': {
         const s = ev.src; if (!visibleTo0(s) || !inView(s.x, s.y)) { sfx(ev.w.snd, s.x, s.y); break; }
         const p = barrelTip(s), w = ev.w.type, big = w === 'cannon' || w === 'shell'; if (s.kind === 'b' && s.t === 'gcannon') gcannonBlast(s, p);
-        else if (w === 'bolt') { const o = R3.objs.get(s.id); if (o) { o.bk = 1; o.bfT = G.time; } flash(p.x, p.y, p.z, 0.5, 1, 0.9, 0.7); for (let i = 0; i < 5 * FX.mul; i++) puff(p.x - Math.cos(s.tang) * 0.6 + rnd(0.3), p.y - Math.sin(s.tang) * 0.6 + rnd(0.3), p.z, 0.2, 0.9, 0.62, 0.55, 0.45); shake(0.05); } // v7.0.2 Ballista release: string snap + dust else if (ev.w.big) { flash(p.x, p.y, p.z, 2.0, 1, 0.8, 0.5); for (let i = 0; i < 10 * FX.mul; i++) puff(p.x + rnd(0.5), p.y + rnd(0.5), p.z, 0.5, 2.0, 0.6, 0.55, 0.5); shake(0.15); }
+        else if (w === 'bolt') { const o = R3.objs.get(s.id); if (o) { o.bk = 1; o.bfT = G.time; } flash(p.x, p.y, p.z, 0.5, 1, 0.9, 0.7); for (let i = 0; i < 5 * FX.mul; i++) puff(p.x - Math.cos(s.tang) * 0.6 + rnd(0.3), p.y - Math.sin(s.tang) * 0.6 + rnd(0.3), p.z, 0.2, 0.9, 0.62, 0.55, 0.45); shake(0.05, s.x, s.y); } // v7.0.2 Ballista release: string snap + dust
+        else if (ev.w.big) { flash(p.x, p.y, p.z, 2.0, 1, 0.8, 0.5); for (let i = 0; i < 10 * FX.mul; i++) puff(p.x + rnd(0.5), p.y + rnd(0.5), p.z, 0.5, 2.0, 0.6, 0.55, 0.5); shake(0.15, s.x, s.y); }
         flash(p.x, p.y, p.z, big ? 0.9 : w === 'bullet' ? 0.35 : 0.55, 1, 0.8, 0.45);
         { const r0 = R3.rs.get(s.id); if (r0 && s.kind === 'u' && UT[s.t] && (UT[s.t].armor === 'inf' || UT[s.t].mech)) r0.kick = 1; }
         if (big) { for (let i = 0; i < 4 * FX.mul; i++) puff(p.x + Math.cos(s.tang) * 0.2, p.y + Math.sin(s.tang) * 0.2, p.z, 0.25, 1.1, 0.55, 0.45, 0.3); const rs = R3.rs.get(s.id); if (rs) rs.recoil = 0.09; }
@@ -148,28 +149,32 @@ function handleEvents() {
         else if (ev.kind === 'bolt') { // v7.0.2 Ballista bolt: armour-cracking impact - spray of sparks, iron flash, debris + dust ring, short shake, heavy thunk
           sparks(ev.x, ev.y, z + 0.3, 14, 5); flash(ev.x, ev.y, z + 0.4, 1.3, 1, 0.85, 0.55); flash(ev.x, ev.y, z + 0.3, 0.7, 1, 1, 1);
           { const gz = heightAt(ev.x, ev.y), dc = G.desert ? [0.78, 0.64, 0.46] : [0.5, 0.45, 0.38]; for (let i = 0; i < 12 * FX.mul; i++) { const a = Math.random() * 6.28, v = 1.5 + Math.random() * 2; puff(ev.x + Math.cos(a) * 0.3, ev.y + Math.sin(a) * 0.3, gz + 0.1, 0.25, 0.9 + Math.random() * 0.5, dc[0], dc[1], dc[2]); FX.spark.spawn(ev.x, ev.y, z + 0.3, Math.cos(a) * v, Math.sin(a) * v, 2 + Math.random() * 2, 0.9, 0.06, 0.05, 0.35, 0.3, 0.28, 1, 9, 0); } }
-          sfx('boltHit', ev.x, ev.y); shake(0.1); }
+          sfx('boltHit', ev.x, ev.y); shake(0.1, ev.x, ev.y); }
         else if (ev.kind === 'snipe') { sparks(ev.x, ev.y, z + 0.2, 3, 2.5); flash(ev.x, ev.y, z + 0.25, 0.3, 1, 0.9, 0.7); }
         else if (ev.kind === 'fire') { for (let i = 0; i < 6 * FX.mul; i++) FX.fire.spawn(ev.x + rnd(0.8), ev.y + rnd(0.8), z + 0.15, rnd(0.5), rnd(0.5), 0.8, 0.5, 0.2, 0.6, 1, 0.45, 0.1, 0.9, -1); if (Math.random() < 0.3) puff(ev.x, ev.y, z + 0.4, 0.25, 1.4, 0.12, 0.5, 0.8); }
         else if (ev.kind === 'aam') { explosion3(ev.x, ev.y, z, 0.45); sfx('boom', ev.x, ev.y); }
-        else if (ev.kind === 'mega') { explosion3(ev.x, ev.y, z, 2.4); explosion3(ev.x + 0.6, ev.y - 0.4, z, 1.2); for (let i = 0; i < 8 * FX.mul; i++) puff(ev.x + rnd(1.6), ev.y + rnd(1.6), z + 0.3, 0.6, 2.4, 0.2, 0.18, 0.16); flash(ev.x, ev.y, z + 0.6, 2.2, 1, 0.75, 0.4); sfx('boomBig', ev.x, ev.y); shake(0.35); { const gz = heightAt(ev.x, ev.y), dc = G.desert ? [0.78, 0.64, 0.46] : [0.5, 0.45, 0.38]; for (let i = 0; i < 22 * FX.mul; i++) { const a = Math.random() * 6.28, v = 2.2 + Math.random() * 2.5; FX.smoke.spawn(ev.x + Math.cos(a) * 0.6, ev.y + Math.sin(a) * 0.6, gz + 0.12, Math.cos(a) * v, Math.sin(a) * v, 0.15 + Math.random() * 0.3, 1.6 + Math.random(), 0.35, 1.5, dc[0], dc[1], dc[2], 0.5, 0); } for (let i = 0; i < 10 * FX.mul; i++) FX.spark.spawn(ev.x, ev.y, gz + 0.2, rnd(6), rnd(6), 3 + Math.random() * 4, 0.9, 0.06, 0.04, 0.5, 0.42, 0.32, 1, 9, 0); ring(ev.x, ev.y, 4.2); } }
-        else if (ev.kind === 'bomb') { explosion3(ev.x, ev.y, z, 1.4); sfx('boomBig', ev.x, ev.y); shake(0.12); }
+        else if (ev.kind === 'mega') { explosion3(ev.x, ev.y, z, 2.4); explosion3(ev.x + 0.6, ev.y - 0.4, z, 1.2); for (let i = 0; i < 8 * FX.mul; i++) puff(ev.x + rnd(1.6), ev.y + rnd(1.6), z + 0.3, 0.6, 2.4, 0.2, 0.18, 0.16); flash(ev.x, ev.y, z + 0.6, 2.2, 1, 0.75, 0.4); sfx('boomBig', ev.x, ev.y); shake(0.35, ev.x, ev.y); { const gz = heightAt(ev.x, ev.y), dc = G.desert ? [0.78, 0.64, 0.46] : [0.5, 0.45, 0.38]; for (let i = 0; i < 22 * FX.mul; i++) { const a = Math.random() * 6.28, v = 2.2 + Math.random() * 2.5; FX.smoke.spawn(ev.x + Math.cos(a) * 0.6, ev.y + Math.sin(a) * 0.6, gz + 0.12, Math.cos(a) * v, Math.sin(a) * v, 0.15 + Math.random() * 0.3, 1.6 + Math.random(), 0.35, 1.5, dc[0], dc[1], dc[2], 0.5, 0); } for (let i = 0; i < 10 * FX.mul; i++) FX.spark.spawn(ev.x, ev.y, gz + 0.2, rnd(6), rnd(6), 3 + Math.random() * 4, 0.9, 0.06, 0.04, 0.5, 0.42, 0.32, 1, 9, 0); ring(ev.x, ev.y, 4.2); } }
+        else if (ev.kind === 'bomb') { explosion3(ev.x, ev.y, z, 1.4); sfx('boomBig', ev.x, ev.y); shake(0.16, ev.x, ev.y); }
         else if (ev.kind === 'flak') { flash(ev.x, ev.y, z, 0.7, 1, 0.75, 0.4); puff(ev.x, ev.y, z, 0.35, 1.2, 0.18, 0.7, 0.1); sparks(ev.x, ev.y, z, 3, 3); }
-        else { explosion3(ev.x, ev.y, z, ev.kind === 'shell' ? 1.1 : 0.55); sfx(ev.kind === 'shell' ? 'boomBig' : 'boom', ev.x, ev.y); }
+        else { if (ev.kind === 'shell') shake(0.05, ev.x, ev.y); explosion3(ev.x, ev.y, z, ev.kind === 'shell' ? 1.05 : ev.kind === 'cannon' ? 0.5 : 0.45); sfx(ev.kind === 'shell' ? 'boomBig' : 'boom', ev.x, ev.y); }
         break;
       }
       case 'die': {
-        const e = ev.ent; const seen = !G.opts.fog || visibleTo0(e);
+        const e = ev.ent; battleNote(e); const seen = !G.opts.fog || visibleTo0(e);
         if (e.sold || !seen) { disposeObj(e.id); R3.rs.delete(e.id); break; }
         const rs = R3.rs.get(e.id), z = rs ? rs.z : heightAt(e.x, e.y);
         if (e.kind === 'u' && UT[e.t] && (UT[e.t].armor === 'inf' || UT[e.t].mech) && !UT[e.t].boss && rs) { R3.corpses.push({ t: e.t, team: e.team, rs: Object.assign({}, rs, { aim: 0, spd: 0, dead: 0, fallDir: Math.random() < 0.6 ? 1 : -1 }), t0: R3.time }); if (R3.corpses.length > 60) R3.corpses.shift(); }
-        if (e.kind === 'b') { const n = Math.max(3, e.w * e.h); for (let i = 0; i < n; i++) setTimeout(() => explosion3(e.tx + Math.random() * e.w, e.ty + Math.random() * e.h, heightAt(e.x, e.y) + 0.4 + Math.random(), 1.1 + Math.random() * 0.7), i * 120);
-          debris(e.x, e.y, 1, 16, 0, true); scorch3(e.x, e.y, e.w * 1.8); sfx('boomBig', e.x, e.y); shake(0.5); }
+        if (e.kind === 'b' && isWallT(e.t)) { explosion3(e.x, e.y, heightAt(e.x, e.y) + 0.3, 0.5); debris(e.x, e.y, 0.5, 5, 0, false); sfx('boom', e.x, e.y); } // v7.10.0: a wall piece is a small crash, not a building going up
+        else if (e.kind === 'b') { JC.lastB = { x: e.x, y: e.y, t: R3.time }; collapse(e); const n = Math.max(3, e.w * e.h); for (let i = 0; i < n; i++) setTimeout(() => explosion3(e.tx + Math.random() * e.w, e.ty + Math.random() * e.h, heightAt(e.x, e.y) + 0.4 + Math.random(), 1.1 + Math.random() * 0.7), i * 120);
+          debris(e.x, e.y, 1, 16, 0, true); scorch3(e.x, e.y, e.w * 1.8); sfx('collapse', e.x, e.y); shake(0.5, e.x, e.y); }
         else if (UT[e.t].armor === 'inf') { puff(e.x, e.y, z + 0.2, 0.3, 1, 0.4, 0.5, 0.3); sfx('die', e.x, e.y); }
-        else { explosion3(e.x, e.y, z + 0.2, UT[e.t].air ? 1.0 : 1.3); debris(e.x, e.y, z + 0.3, 8, 0, true); sfx('boomBig', e.x, e.y); shake(0.18); }
+        else { explosion3(e.x, e.y, z + 0.2, UT[e.t].air ? 1.0 : 1.3); debris(e.x, e.y, z + 0.3, 8, 0, true); sfx('boomBig', e.x, e.y); shake(0.2, e.x, e.y); if (!UT[e.t].mech || UT[e.t].boss) addWreck(e, rs); }
         disposeObj(e.id); R3.rs.delete(e.id); break;
       }
-      case 'place': for (let i = 0; i < 16 * FX.mul; i++) { const a = i / 16 * Math.PI * 2; FX.smoke.spawn(ev.b.x + Math.cos(a) * ev.b.w * 0.5, ev.b.y + Math.sin(a) * ev.b.h * 0.5, 0.2, Math.cos(a) * 1.2, Math.sin(a) * 1.2, 0.3, 1.6, 0.4, 1.4, 0.55, 0.5, 0.42, 0.55, 0); }
+      case 'power': powerFx(ev); break; // v7.10.0 js/gfx/juice.js
+      case 'pblast': powerHit(ev); break;
+      case 'promote': promoteFx(ev); if (ev.team === ME && ev.l === 3) medal('ace', `Your ${UT[ev.u.t].n} is now an Ace`); break;
+      case 'place': clearRubble(ev.b); for (let i = 0; i < 16 * FX.mul; i++) { const a = i / 16 * Math.PI * 2; FX.smoke.spawn(ev.b.x + Math.cos(a) * ev.b.w * 0.5, ev.b.y + Math.sin(a) * ev.b.h * 0.5, 0.2, Math.cos(a) * 1.2, Math.sin(a) * 1.2, 0.3, 1.6, 0.4, 1.4, 0.55, 0.5, 0.42, 0.55, 0); }
         if (ev.b.team === ME) sfx('place'); break;
       case 'heal': if (visibleTo0(ev.src) && inView(ev.x, ev.y)) for (let i = 0; i < 3; i++) FX.spark.spawn(ev.x + rnd(0.3), ev.y + rnd(0.3), heightAt(ev.x, ev.y) + 0.3, 0, 0, 0.8, 0.6, 0.09, 0.03, 0.3, 1, 0.45, 1, 0); break;
       case 'walls': if (ev.team === ME) sfx('place'); break;
@@ -183,7 +188,7 @@ function handleEvents() {
       case 'launch': { const mine = ev.team === ME, ally = !foe(ev.team, ME); R3.misT = R3.misT || []; R3.misT.push({ ms: ev.ms, t0: R3.time });
         if (ev.big || !ally) { uiMsg(mine ? MIS[ev.k].n + ' launched!' : ally ? 'Allied ' + MIS[ev.k].n + ' launched' : '⚠ ENEMY ' + MIS[ev.k].n.toUpperCase() + ' LAUNCH DETECTED!'); if (!ally) { UI.alerts.unshift({ txt: 'Missile incoming', x: ev.x, y: ev.y, t: ev.T + 2 }); announce(ev.big ? 'Warning: warhead launch detected' : 'Missile launch detected', 'ml', 3); sfx('alert'); } }
         if (mine) sfx('ready'); if (inView(ev.ms.x0, ev.ms.y0)) { const z = heightAt(ev.ms.x0, ev.ms.y0); for (let i = 0; i < 14; i++) puff(ev.ms.x0 + rnd(0.6), ev.ms.y0 + rnd(0.6), z + 0.3, 0.5, 1.6, 0.6, 0.55, 0.5); flash(ev.ms.x0, ev.ms.y0, z + 0.6, 1.4, 1, 0.7, 0.3); } break; }
-      case 'impact': { const z = heightAt(ev.x, ev.y); explosion3(ev.x, ev.y, z + 0.2, ev.big ? 3.2 : ev.k === 'cluster' ? 1.4 : 2); if (ev.big) { for (let i = 0; i < 10; i++) setTimeout(() => explosion3(ev.x + rnd(ev.r * 0.7), ev.y + rnd(ev.r * 0.7), z + 0.3, 1.6), i * 70); shake(1.2); } else shake(0.4); scorch3(ev.x, ev.y, ev.r * 1.6); sfx('boomBig', ev.x, ev.y); break; }
+      case 'impact': { const z = heightAt(ev.x, ev.y); explosion3(ev.x, ev.y, z + 0.2, ev.big ? 3.2 : ev.k === 'cluster' ? 1.4 : 2); if (ev.big) { for (let i = 0; i < 10; i++) setTimeout(() => explosion3(ev.x + rnd(ev.r * 0.7), ev.y + rnd(ev.r * 0.7), z + 0.3, 1.6), i * 70); shake(1.2, ev.x, ev.y); } else shake(0.4, ev.x, ev.y); scorch3(ev.x, ev.y, ev.r * 1.6); sfx('boomBig', ev.x, ev.y); break; }
       case 'intercept': if (ev.sm3) sm3Streak(ev.bx, ev.by, ev.x, ev.y, 6, 2.4); else flash(ev.x, ev.y, 6, 2, 1, 0.8, 0.4); if (ev.team === ME || ev.ms.team === ME) uiMsg(ev.team === ME ? (ev.sm3 ? '🛡 SM-3 shot down an incoming ' + MIS[ev.ms.k].n + '!' : 'Missile intercepted by Flak!') : 'Our missile was intercepted'); break;
       case 'siege': if (inView(ev.u.x, ev.u.y)) { for (let k = 0; k < 4; k++) puff(ev.u.x + Math.cos(k * 1.57 + 0.78) * 0.45, ev.u.y + Math.sin(k * 1.57 + 0.78) * 0.45, heightAt(ev.u.x, ev.u.y) + 0.05, 0.22, 1.1, 0.55, 0.6, 0.2); if (ev.u.team === ME) sfx(ev.on ? 'ready' : 'click'); } break;
       case 'icpt': if (inView(ev.x, ev.y) || inView(ev.bx, ev.by)) sm3Streak(ev.bx, ev.by, ev.x, ev.y, Math.max(0.8, ev.z || 1), ev.big ? 1.4 : 0.8); break;
@@ -201,7 +206,7 @@ function handleEvents() {
       case 'waveClear': { const r = ev.reward; announce(r ? (r.kind === 'elite' ? `Boss wave ${ev.n} cleared clean — ELITE unit earned!` : `Boss wave ${ev.n} cleared — +$${r.cr} bonus`) : `Wave ${ev.n} cleared  +$${ev.pay}`, 'wc', 0.5); sfx('ready'); break; }
       case 'elite': if (ev.team === ME) uiMsg('★ Elite ' + UT[ev.u.t].n + ' has joined your base'); break;
       case 'skip': announce(ev.bonus ? `Break skipped  +$${ev.bonus}` : 'Break skipped', 'sk', 0.5); break;
-      case 'kami': if (inView(ev.x, ev.y)) { const z = heightAt(ev.x, ev.y); flash(ev.x, ev.y, z + 0.6, 1.6, 1, 0.55, 0.2); for (let i = 0; i < 6 * FX.mul; i++) puff(ev.x + rnd(1), ev.y + rnd(1), z + 0.3, 0.4, 1.8, 0.25, 0.2, 0.18); sfx('boomBig', ev.x, ev.y); shake(0.15); } break;
+      case 'kami': if (inView(ev.x, ev.y)) { const z = heightAt(ev.x, ev.y); flash(ev.x, ev.y, z + 0.6, 1.6, 1, 0.55, 0.2); for (let i = 0; i < 6 * FX.mul; i++) puff(ev.x + rnd(1), ev.y + rnd(1), z + 0.3, 0.4, 1.8, 0.25, 0.2, 0.18); sfx('boomBig', ev.x, ev.y); shake(0.15, ev.x, ev.y); } break;
       case 'xform': { const u = ev.u; if (inView(u.x, u.y) && (!G.opts.fog || visibleTo0(u))) { const z = heightAt(u.x, u.y) + (ev.air ? 0.5 : 1.2); flash(u.x, u.y, z, 1.4, 0.55, 0.75, 1); sparks(u.x, u.y, z, 14, 3); for (let i = 0; i < 6; i++) puff(u.x + rnd(0.6), u.y + rnd(0.6), z - 0.4, 0.3, 1.1, 0.7, 0.75, 0.8); }
         if (u.team === ME) sfx('ready', u.x, u.y); break; }
       case 'allyAck': if (foe(ev.team, ME) || ev.team === ME) break; announce(G.players[ev.team].name + ': on my way', 'ack', 4); UI.pings.push({ x: ev.x, y: ev.y, t: 3 }); break;
@@ -209,7 +214,9 @@ function handleEvents() {
   }
   G.events.length = 0;
 }
-function shake(a) { if (typeof IF_MOTION !== 'undefined' && IF_MOTION.reduced()) return; R3.shake = Math.max(R3.shake || 0, a); } // v7.9.30 no camera shake with Reduce Motion
+function shake(a, x, y) { if (typeof IF_MOTION !== 'undefined' && IF_MOTION.reduced()) return;
+  if (x != null) { const d = Math.hypot(x - R3.cam.x, y - (R3.cam.y - R3.cam.d * 0.18)), k = 1 - d / (R3.cam.d * 0.9 + 6); if (k <= 0) return; a *= Math.min(1, k * 1.4); } // v7.10.0: only blasts near the view shake it (a far-away building used to rock the whole screen)
+  R3.shake = Math.max(R3.shake || 0, a); } // v7.9.30 no camera shake with Reduce Motion
 // v6.2 SM-3 intercept: a bright interceptor streak climbs from the battery to the threat, then a white-blue burst
 function sm3Streak(bx, by, x, y, z, s) { const h0 = heightAt(bx, by) + 1.4, n = 12; for (let i = 1; i <= n; i++) { const f = i / n, px = bx + (x - bx) * f, py = by + (y - by) * f, pz = h0 + (z - h0) * f + Math.sin(f * Math.PI) * 1.2;
     FX.spark.spawn(px, py, pz, 0, 0, 0, 0.35 + 0.25 * f, 0.3 + 0.12 * f, 0.08, 0.55, 0.9, 1, 1, 0, 0); if (i % 2 === 0) puff(px, py, pz, 0.3, 1.1, 0.95, 0.5, 0.1); }
@@ -343,7 +350,7 @@ function r3Render(dt) {
   for (const id of [...R3.objs.keys()]) if (!alive.has(id)) disposeObj(id);
   if (G.tick % 300 === 0) for (const id of [...R3.rs.keys()]) if (!alive.has(id)) R3.rs.delete(id);
   for (const mk of R3.markPool) if (mk.t > 0) { mk.t -= dt; mk.m.scale.setScalar(0.2 + mk.t * 1.4); mk.m.material.opacity = mk.t * 2; if (mk.t <= 0) mk.m.visible = false; }
-  updFx(dt); if (G.desert) desertFx(dt);
+  juiceFrame(dt); updFx(dt); if (G.desert) desertFx(dt);
   updFogTex(dt);
   for (const v of R3.vents || []) if (inView(v.x, v.y) && Math.random() < dt * 9 * FX.mul && (!G.opts.fog || seen0(idx(Math.floor(v.x), Math.floor(v.y))))) FX.smoke.spawn(v.x + rnd(0.3), v.y + rnd(0.3), heightAt(v.x, v.y) + 0.15, rnd(0.15), rnd(0.15), 0.7, 1.6, 0.12, 0.5, 0.35, 0.95, 0.8, 0.35, 0);
   if (G.oreVer !== R3.oreVer) { R3.oreVer = G.oreVer; updOre(); }
@@ -369,7 +376,7 @@ function updCamera(dt) {
   c.tx = Math.max(3, Math.min(MW - 3, c.tx)); c.ty = Math.max(4, Math.min(MH + 6, c.ty)); c.td = Math.max(7, Math.min((G.spectate || G.watch) ? 110 : 60, c.td)); // v5.4: spectators may zoom far out
   c.x += (c.tx - c.x) * k; c.y += (c.ty - c.y) * k; c.d += (c.td - c.d) * k;
   const pitch = 0.82 + (c.d - 10) / 40 * 0.3; let sx = 0, sz = 0;
-  if (R3.shake > 0) { R3.shake -= dt; sx = rnd(R3.shake * 0.6); sz = rnd(R3.shake * 0.6); }
+  if (R3.shake > 0) { R3.shake = Math.max(0, R3.shake - dt * (0.45 + R3.shake * 1.6)); const q = R3.shake * 0.34, w = R3.time * 38; sx = q * (Math.sin(w) + 0.6 * Math.sin(w * 1.73 + 2)); sz = q * (Math.sin(w * 1.21 + 1) + 0.6 * Math.sin(w * 2.1)); }
   R3.camera.position.set(c.x + sx, c.d * Math.sin(pitch), c.y + c.d * Math.cos(pitch) + sz); R3.camera.lookAt(c.x + sx, 0, c.y + sz);
   R3.camera.updateMatrixWorld();
 }
@@ -451,7 +458,7 @@ function animGait(rs, e, d, dt, L) {
   rs.kick = Math.max(0, (rs.kick || 0) - dt * 6); rs.dead = 0; rs.idleT = R3.time + e.id;
   if (L.mech) { // torso tracks the target independently of the legs; heavy footfalls
     rs.torso = -angDiff(rs.ang, rs.tang);
-    const step = Math.floor(rs.ph / Math.PI); if (rs.lastStep != null && step !== rs.lastStep && rs.spd > 0.3) { if (inView(rs.x, rs.y) && visibleTo0(e)) { sfx('step', rs.x, rs.y); puff(rs.x, rs.y, rs.z + 0.05, 0.35, 0.9, 0.55, 0.35, 0.15); shake(0.02); } } rs.lastStep = step;
+    const step = Math.floor(rs.ph / Math.PI); if (rs.lastStep != null && step !== rs.lastStep && rs.spd > 0.3) { if (inView(rs.x, rs.y) && visibleTo0(e)) { sfx('step', rs.x, rs.y); puff(rs.x, rs.y, rs.z + 0.05, 0.35, 0.9, 0.55, 0.35, 0.15); shake(0.02, rs.x, rs.y); } } rs.lastStep = step;
   }
 }
 const _RG = typeof THREE !== 'undefined' ? { P: m4(), A: m4(), B: m4(), C: m4(), q: new THREE.Quaternion(), e: new THREE.Euler(), v: new THREE.Vector3(), one: new THREE.Vector3(1, 1, 1) } : null;
