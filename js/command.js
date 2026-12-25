@@ -58,7 +58,7 @@ function jumpEv() { if (!CB.evs.length) { const h = G.ents.find(e => e.team === 
 // ---------- medals + battle reports ----------
 const MEDALS = { blood: ['🩸', 'First blood', 'You drew first blood'], win: ['⚔', 'Battle won', ''], rout: ['🏅', 'Decisive victory', ''], ramp: ['🔥', 'Rampage', '10 kills in 8 seconds'], raid: ['⛏', 'Economy raid', '3 enemy haulers destroyed'], yard: ['🏚', 'Headquarters down', 'An enemy command building has fallen'], ace: ['⭐', 'Ace', ''] };
 function medal(k, sub, quiet) { const d = MEDALS[k]; if (!d || G.watch || G.replay) return; if (k !== 'win') CB.medals.push(k); if (!quiet) { CB.q.push([d[0], d[1], sub || d[2], k]); if (CB.q.length > 3) CB.q.shift(); } }
-function medalFrame(dt) { const el = document.getElementById('medal'); if (!el) return; CB.qt -= dt; if (CB.qt <= 0 && CB.q.length) { const [ic, t, s, k] = CB.q.shift(); el.innerHTML = `<span class="mi">${ic}</span><span><b>${t}</b><small>${s}</small></span>`; el.className = 'on'; CB.qt = 3.4; if (k !== 'win') sfx('medal'); } else if (CB.qt <= 0.4) el.className = ''; }
+function medalFrame() { const el = document.getElementById('medal'); if (!el) return; const now = performance.now(); CB.qt -= Math.min(1, (now - (CB.qn || now)) / 1000); CB.qn = now; /* real time: the frame dt is clamped, so on a slow phone the banner stayed for 15 s */ if (CB.qt <= 0 && CB.q.length) { const [ic, t, s, k] = CB.q.shift(); el.innerHTML = `<span class="mi">${ic}</span><span><b>${t}</b><small>${s}</small></span>`; el.className = 'on'; CB.qt = 3.4; if (k !== 'win') sfx('medal'); } else if (CB.qt <= 0.4) el.className = ''; }
 const $k = v => '$' + Math.round(v).toLocaleString('en-US');
 function battleNote(e) { // every death on the field, before the renderer clears the events
   if (G.watch || G.replay || G.spectate || e.sold || e.boom || e.lastHitBy == null) return; const my = e.team === ME, kill = e.lastHitBy === ME && foe(e.team, ME); if (!my && !kill) return; if (my && !foe(e.lastHitBy, ME)) return; const v = valueOf(e), now = G.time;
@@ -82,7 +82,7 @@ function selectEng() { const l = G.ents.filter(e => e.team === ME && e.t === 'en
 function coachGo(t) { const cat = catOf(t); if (MOBL()) { MOB.tab = cat; mobCards(); mobCardTap(t); } else { if (cat === 'bld' || cat === 'def') { UI.tab = cat; UI.hotPanel = 'side'; } else { UI.btab = cat; UI.hotPanel = 'bot'; } buildGrid(); clickItem(t, false, false); } }
 
 // ---------- frame + keys (called from ui.js) ----------
-function cmdFrame(dt) { if (CB.g !== G) cbNew(); cbAim(); medalFrame(dt); if ((CB.t = (CB.t || 0) + dt) < 0.2) return; CB.t = 0; cbHud(); grpBar(); fightFrame(); coachFrame(); }
+function cmdFrame(dt) { if (CB.g !== G) cbNew(); cbAim(); medalFrame(); if ((CB.t = (CB.t || 0) + dt) < 0.2) return; CB.t = 0; cbHud(); grpBar(); fightFrame(); coachFrame(); }
 function cmdKey(e, k) { // returns true when the key was used
   if (k === ' ') { e.preventDefault(); if (!G.watch) jumpEv(); return true; }
   if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && cbMine()) { const i = CB.keys.indexOf(k); if (i >= 0 && cbList()[i]) { armPower(cbList()[i]); return true; }
