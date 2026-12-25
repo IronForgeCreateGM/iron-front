@@ -53,13 +53,15 @@ class PSys {
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = additive ? 9 : 8; R3.scene.add(this.mesh); this.dirty = false;
   }
   spawn(x, y, z, vx, vy, vz, life, s0, s1, r, g, b, a, grav, rot) {
-    const i = this.i++ % this.n, j = i * 4;
+    if (!this.dirty) this.d0 = this.i; const i = this.i++ % this.n, j = i * 4; this.end = Math.max(this.end || 0, R3.uTime.value + life);
     this.A[j] = x; this.A[j + 1] = z; this.A[j + 2] = y; this.A[j + 3] = R3.uTime.value;
     this.B[j] = vx; this.B[j + 1] = vz; this.B[j + 2] = vy; this.B[j + 3] = life;
     this.C[j] = s0; this.C[j + 1] = s1; this.C[j + 2] = rot != null ? rot : (Math.random() - 0.5) * 6; this.C[j + 3] = grav || 0;
     this.D[j] = r; this.D[j + 1] = g; this.D[j + 2] = b; this.D[j + 3] = a; this.dirty = true;
   }
-  update() { if (!this.dirty) return; this.aA.needsUpdate = this.aB.needsUpdate = this.aC.needsUpdate = this.aD.needsUpdate = true; this.dirty = false; }
+  update() { // v7.10.0: draw nothing when every particle has died, never draw slots that were not used yet, and upload only the slots written since the last frame (phones)
+    this.mesh.visible = R3.uTime.value < (this.end || 0); this.mesh.geometry.instanceCount = Math.min(this.i, this.n); if (!this.dirty) return; const n = this.i - this.d0, o = this.d0 % this.n, part = n < this.n && o + n <= this.n;
+    for (const a of [this.aA, this.aB, this.aC, this.aD]) { a.updateRange.offset = part ? o * 4 : 0; a.updateRange.count = part ? n * 4 : -1; a.needsUpdate = true; } this.dirty = false; }
 }
 const FX = {};
 function buildFx3() {

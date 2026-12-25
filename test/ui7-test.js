@@ -38,7 +38,7 @@ const URL0 = 'file://' + path.resolve(__dirname, '../index.html');
     ok(await vis(pg, '#waveHud'), 'wave HUD visible in Endless');
     const wb = await box(pg, '#waveHud'), sb = await box(pg, '#side'); ok(wb && sb && wb.x + wb.w <= sb.x, 'wave HUD does not overlap the side panel');
     ok(/skip/i.test(await pg.textContent('#waveHud')), 'build break shows a Skip control');
-    await pg.evaluate(() => { const u = addU('raijin', ME, G.players[ME].sx || 10, G.players[ME].sy || 10); setSel([u]); }); await pg.waitForTimeout(800);
+    await pg.evaluate(() => { const u = addU('raijin', ME, G.players[ME].sx || 10, G.players[ME].sy || 10); setSel([u]); }); await pg.waitForSelector('#xfBtn', { state: 'visible', timeout: 15000 }).catch(() => {}); // a software-GL frame can take longer than 800 ms
     ok(await vis(pg, '#xfBtn') && /JET/.test(await pg.textContent('#xfBtn')), 'Raijin selected -> ⚡ transform button in panel');
     await pg.evaluate(() => toggleQuiet(true)); await pg.waitForTimeout(300);
     ok(await pg.evaluate(() => R3.qName === 'quiet' && document.body.classList.contains('quiet')), 'Quiet mode still applies (quality quiet + body.quiet)');
