@@ -18,14 +18,14 @@ function bot(c, team, R) {
   const army = G.ents.filter(e => e.team === team && e.kind === 'u' && e.t !== 'harv').map(e => e.id);
   if (r > 0.8 && army.length) NET.issue({ c: 'move', u: army, x: 10 + R() * 76, y: 10 + R() * 76, am: true });
 }
-function run({ seed = 7, n = 4, slow = 3, slowMs = 260, killAt = 600, kill2At = 0, migrate = true, end = 2400, label }) {
+function run({ seed = 7, n = 4, slow = 3, slowMs = 260, killAt = 600, kill2At = 0, migrate = true, grace = 0, end = 2400, label }) {
   const R = mkRng(seed), peers = [], queue = []; let now = 0;
   const humans = [...Array(n).keys()], peerTeam = {}; for (let p = 1; p < n; p++) peerTeam['peer' + p] = p; // like Quick Match: the host is not in peerTeam
   const lat = (a, b) => { const base = (a === 'peer' + slow || b === 'peer' + slow) ? slowMs / 2 : 35; return base + R() * base * 0.6; };
   for (let p = 0; p < n; p++) { const c = ctx(), id = 'peer' + p, handlers = {}, leave = [];
     const tr = { send(type, data, to) { for (const q of peers) if (q.id !== id && q.alive && (!to || to === q.id)) { const s = JSON.stringify(data); const at = Math.max(now + lat(id, q.id), q.lastAt[id] || 0); q.lastAt[id] = at; queue.push({ at, to: q, type, data: JSON.parse(s), from: id }); } }, on(t, cb) { handlers[t] = cb; }, onLeave(cb) { leave.push(cb); } };
     ev(c, 'newGame')({ seed, slots: SLOTS.slice(0, n).map(s => Object.assign({}, s)), fog: true }); ev(c, 'ME = ' + p);
-    ev(c, 'NET').now = () => now; ev(c, 'NET').begin(tr, { host: p === 0, me: p, humans, peerTeam, hostPeer: 'peer0', migrate, selfPid: id });
+    ev(c, 'NET').now = () => now; ev(c, 'NET').begin(tr, { host: p === 0, me: p, humans, peerTeam, hostPeer: 'peer0', migrate, migGraceMs: grace, selfPid: id });
     peers.push({ id, c, handlers, leave, alive: true, team: p, R: mkRng(seed + p * 99), hashes: {}, lastAt: {}, stalls: 0, acc: 0 }); }
   const kill = p => { p.alive = false; for (const q of peers) if (q.alive) q.leave.forEach(f => f(p.id)); }; // its in-flight messages still land (like a real link)
   let frames = 0, killed = 0;
@@ -63,4 +63,13 @@ const t0 = Date.now();
   ok(s.length === 1 && !s[0].online && /Host disconnected/.test(s[0].status) && s[0].tick >= 1190, 'only one human left -> continues offline vs AI (unchanged)', s); }
 { const r = run({ label: 'room game', seed: 7, migrate: false, end: 1200 }); const s = r.st;
   ok(s.every(x => !x.online && /Host disconnected|Could not reconnect/.test(x.status)), 'migrate off (room games): host never comes back -> after the v7.9.8 reconnect wait everyone continues offline', s.map(x => [x.id, x.online, x.status])); }
+// v7.10.1 private rooms (3+ humans): the host is gone for good -> guests first wait 12 s for it (v7.9.8 reconnect), then elect a new host and play on together
+{ const r = run({ label: 'room, host gone', seed: 7, grace: 12000, end: 3200 }); const s = r.st;
+  ok(s.length === 3 && s.every(x => x.online && x.hp === 'peer1' && x.mig === 1) && s[0].host && !s[1].host && !s[2].host && r.bad === 0 && s.every(x => x.tick >= 3190 && x.ai === '1000'), 'room game, 3 guests, host never returns: after the 12 s wait peer1 hosts, all in lockstep, old host seat is AI', { cmp: r.cmp, bad: r.bad, st: s.map(x => [x.id, x.tick, x.host, x.hp, x.ai, x.resyncs, x.status]) }); }
+{ const r = run({ label: 'room, slow guest', seed: 33, grace: 12000, slow: 3, slowMs: 320, killAt: 700, end: 3200 }); const s = r.st;
+  ok(s.every(x => x.online && x.hp === 'peer1') && r.bad === 0 && s.every(x => x.tick >= 3190), 'room game with a slow guest (320 ms): still migrates in lockstep', { cmp: r.cmp, bad: r.bad, st: s.map(x => [x.id, x.tick, x.resyncs]) }); }
+{ const r = run({ label: 'room, 2 guests', seed: 5, n: 3, grace: 12000, end: 3000 }); const s = r.st;
+  ok(s.length === 2 && s.every(x => x.online && x.hp === 'peer1' && x.mig === 1) && r.bad === 0 && s.every(x => x.tick >= 2990), 'room game, 2 guests left: peer1 hosts, peer2 follows, in lockstep', { cmp: r.cmp, bad: r.bad, st: s.map(x => [x.id, x.tick, x.hp, x.ai]) }); }
+{ const r = run({ label: 'room, 1 guest', seed: 5, n: 2, slow: 9, grace: 12000, killAt: 600, end: 1800 }); const s = r.st;
+  ok(s.length === 1 && !s[0].online && /Host disconnected/.test(s[0].status) && s[0].tick >= 1790, 'room game, only one guest left: after the wait it continues offline vs AI (unchanged)', s); }
 console.log((fail ? 'HOSTMIG FAIL ' + fail : 'HOSTMIG OK') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's'); process.exit(fail ? 1 : 0);

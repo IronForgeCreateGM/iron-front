@@ -1,4 +1,9 @@
-# Iron Front: browser RTS (v7.10.0)
+# Iron Front: browser RTS (v7.10.1)
+
+## v7.10.1: Private-room host migration, pathing polish, FFA stress gate
+- **Private rooms (3+ humans):** if the host is gone for 12 s, remaining players elect a new host and keep playing in lockstep (Quick Match already did; 1v1 rooms still go offline vs AI). Short host blips still just reconnect.
+- **Pathing (replay flag f85):** bridges/chokes cost more, moving columns raise density, haulers get right-of-way and park beside a busy dock, stuck recovery uses a lateral nudge instead of oscillating. Old replays (f85=0) stay identical.
+- **Tests:** hostmig + recon cover room migration; `test/ffa8-stress-test.js` (30+ min 8-FFA); `test/mobile-hud-audit-test.js` (iPhone + iPad); `test/path85-test.js`. Gate includes the new node/browser checks.
 
 ## v7.10.0: Commander Powers, veterans, and a battlefield with weight
 - **Commander Powers.** Destroying enemies and holding oil derricks or outposts earns ★ Command Points (losing units gives a little back). Spend them on Recon Sweep, Field Repair, Artillery Barrage and one power only your country has:

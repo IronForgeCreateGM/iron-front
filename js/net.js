@@ -3,7 +3,7 @@
 // Every player action is a command {c:'move',...}. Offline: executed immediately.
 // Online: tagged for tick (now + DELAY); the host collects every human's input for a tick,
 // broadcasts the merged "turn", and all peers execute it before stepping that tick.
-const NET_VERSION = 'v7.10.0';
+const NET_VERSION = 'v7.10.1';
 const own = (T, ids) => (ids || []).map(byId).filter(e => e && e.team === T && e.hp > 0);
 const CMD = {
   mbuild(T, c) { const b = byId(c.b); return !!(b && b.team === T && siloBuild(b, c.k)); },
@@ -69,7 +69,7 @@ const netInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 const NET_SEC = { dropped: 0, errors: 0 };
 // v5.2 replay recorder: every executed command is logged with the tick it ran at (+ periodic state hashes for verification)
 const RPL = { on: false, data: null };
-function recStart() { RPL.on = !G.replay; RPL.data = RPL.on ? { v: 1, game: 'ironfront', ver: typeof NET_VERSION !== 'undefined' ? NET_VERSION : '', date: new Date().toISOString(), seed: G.opts.seed, r76: G.r76 ? 1 : 0, nt: G.nt ? 1 : 0, m7: G.m7 | 0, f79: G.f79 | 0, f80: G.f80 | 0, f81: G.f81 | 0, f82: G.f82 | 0, f83: G.f83 | 0, f84: G.f84 | 0, dm: G.dm | 0, map: G.opts.map || 'classic', cmap: G.opts.map === 'custom' ? G.opts.cmap : undefined, peace: G.opts.peace, fog: G.opts.fog !== false, diff: G.opts.diff, me: typeof ME !== 'undefined' ? ME : 0,
+function recStart() { RPL.on = !G.replay; RPL.data = RPL.on ? { v: 1, game: 'ironfront', ver: typeof NET_VERSION !== 'undefined' ? NET_VERSION : '', date: new Date().toISOString(), seed: G.opts.seed, r76: G.r76 ? 1 : 0, nt: G.nt ? 1 : 0, m7: G.m7 | 0, f79: G.f79 | 0, f80: G.f80 | 0, f81: G.f81 | 0, f82: G.f82 | 0, f83: G.f83 | 0, f84: G.f84 | 0, f85: G.f85 | 0, dm: G.dm | 0, map: G.opts.map || 'classic', cmap: G.opts.map === 'custom' ? G.opts.cmap : undefined, peace: G.opts.peace, fog: G.opts.fog !== false, diff: G.opts.diff, me: typeof ME !== 'undefined' ? ME : 0,
   slots: G.opts.slots.map(s => ({ ai: !!s.ai, diff: s.diff, ally: s.ally, fac: s.fac, color: s.color, start: s.start, seat: s.seat ? 1 : undefined, name: s.name, horde: s.horde ? 1 : undefined })), mode: G.opts.mode, cmds: [], hash: [] } : null; }
 function recHash() { if (RPL.on && RPL.data && G.tick % 900 === 0 && typeof stateHash === 'function') { RPL.data.hash.push([G.tick, stateHash()]); if (G.tick % 1800 === 0 && typeof localStorage !== 'undefined') try { localStorage.setItem('ifLastReplay', replayFile()); } catch (e) {} } }
 function replayFeed() { const R = G.replay; while (R.i < R.cmds.length && R.cmds[R.i][0] <= G.tick) { const [, T, c] = R.cmds[R.i++]; execCmd(T, c); }
@@ -112,7 +112,7 @@ const NET = {
   begin(tr, opts) {
     Object.assign(this, { online: true, offline: false, tr, hostPeer: opts.hostPeer, status: '', host: opts.host, me: opts.me, humans: opts.humans.slice(), peerTeam: Object.assign({}, opts.peerTeam || {}), teamPeer: {},
       DELAY: 4, turns: new Map(), pending: [], batch: [], hashes: new Map(), desync: null, log: [], dropped: new Set(), lastSent: 0, maxTurn: 0, upto: {}, cin: new Map(), unsent: [], dropQ: [],
-      rtt: {}, dl: {}, waitSince: {}, lastHeard: {}, syncAt: {}, syncN: {}, resyncs: 0, stats: { sent: 0, recv: 0, bytes: 0 }, gopts: JSON.parse(JSON.stringify(G.opts)) , migrate: !!opts.migrate, selfPid: opts.selfPid || null, gone: new Set(), mig: null, migEarly: {}, migrations: 0, recon: null, reconOK: 0, rejAt: {}, _rejAsk: 0, teamCid: Object.assign({}, opts.teamCid || {}), cid: opts.cid || null });
+      rtt: {}, dl: {}, waitSince: {}, lastHeard: {}, syncAt: {}, syncN: {}, resyncs: 0, stats: { sent: 0, recv: 0, bytes: 0 }, gopts: JSON.parse(JSON.stringify(G.opts)) , migrate: !!opts.migrate, migGrace: opts.migGraceMs > 0 ? opts.migGraceMs | 0 : 0, migWait: null, selfPid: opts.selfPid || null, gone: new Set(), mig: null, migEarly: {}, migrations: 0, recon: null, reconOK: 0, rejAt: {}, _rejAsk: 0, teamCid: Object.assign({}, opts.teamCid || {}), cid: opts.cid || null });
     if (!this.host) { const gt = new Set(Object.values(this.peerTeam)); this.hostTeam = this.humans.find(h => !gt.has(h)); }
     for (const pid in this.peerTeam) this.teamPeer[this.peerTeam[pid]] = pid;
     for (let t = 1; t <= this.DELAY; t++) this.turns.set(t, []);
@@ -140,14 +140,15 @@ const NET = {
     tr.on('mg', (d, from) => { R(); this._migReport(d, from); }); // v7.9.5 host migration: a guest's turn report for the new host
     tr.onLeave(pid => { if (pid != null) this.gone.add(pid);
       if (this.host) { const team = this.peerTeam[pid]; if (team != null && this.teamPeer[team] === pid) this._drop(team, 'disconnected'); if (this.mig && this.mig.host) this._migPoll(); }
-      else if (this.hostPeer === pid) { if (this.migrate) this._migStart(pid); else this._reconStart(); } // v7.9.8: room games wait and reconnect instead of splitting at once
+      else if (this.hostPeer === pid) { if (this.migrate && !this.migGrace) this._migStart(pid); else { this._reconStart(); if (this.migrate && this.recon && !this.migWait) this.migWait = { pid, t0: this.now() }; } } // v7.10.1: private rooms (migGrace) first wait for the host to come back (v7.9.8), then elect a new host if 2+ guests remain // v7.9.8: room games wait and reconnect instead of splitting at once
     });
   },
-  // ---- v7.9.5 host migration (Quick Match only, opts.migrate): when the host leaves mid-match and 2+ humans remain, they keep
-  // playing TOGETHER. Everyone elects the same new host (lowest remaining Game Center id). Guests send the new host a report of
-  // how far the old host's turn stream reached them (+ the recent turns); the new host takes the longest stream (all streams are
-  // prefixes of the same one), re-broadcasts the turns some guests missed, hands the old host's seat to the AI and carries on.
-  // A guest that still ends up out of step is repaired by the normal hash check -> resync. Room games keep "continue offline".
+  // ---- v7.9.5 / v7.10.1 host migration (Quick Match, and private rooms with 3+ humans + migGrace): when the host leaves mid-match
+  // and 2+ humans remain, they keep playing TOGETHER. Everyone elects the same new host (lowest remaining peer id). Guests send the
+  // new host a report of how far the old host's turn stream reached them (+ the recent turns); the new host takes the longest stream
+  // (all streams are prefixes of the same one), re-broadcasts the turns some guests missed, hands the old host's seat to the AI and
+  // carries on. A guest that still ends up out of step is repaired by the normal hash check -> resync. Private rooms wait migGrace
+  // for a host reconnect first; 1v1 rooms and migrate-off still fall back to "continue offline".
   _migTail(from) { const out = []; for (const [t, c] of this.log) if (t > from && c.length) out.push([t, c]); for (const [t, c] of this.turns) if (t > from && t > G.tick && c.length) out.push([t, c]); return out; },
   _migStart(oldPid) {
     const oldTeam = this.peerTeam[oldPid] != null ? this.peerTeam[oldPid] : this.hostTeam;
@@ -254,7 +255,7 @@ const NET = {
   RECON_MS: 45000,
   _reconStart() { if (this.recon || !this.online) return; this.recon = { t0: this.now() }; this._rejAsk = 0; this.status = 'Lost the connection to the host — reconnecting…'; if (typeof onNetRecon === 'function') onNetRecon(true); },
   _askRejoin(force) { const now = this.now(); if (!force && now - this._rejAsk < 3000) return; this._rejAsk = now; const P = G.players[this.me]; this._send('rejoin', { name: P ? P.name.replace(/ \(AI\)$/, '') : 'Guest', cid: this.cid || undefined }); },
-  giveUp(msg) { this.recon = null; if (typeof onNetRecon === 'function') onNetRecon(false); this.goOffline(msg || 'Could not reconnect to the host — continuing offline vs AI'); },
+  giveUp(msg) { this.recon = null; this.migWait = null; if (typeof onNetRecon === 'function') onNetRecon(false); this.goOffline(msg || 'Could not reconnect to the host — continuing offline vs AI'); },
   _applySync(d) { // client: rebuild the exact state by re-simulating the host's command log from the seed
     if (!netValidSync(d)) { NET_SEC.dropped++; return; } // v7.7.6
     if (d.full) { this.me = d.me; if (typeof ME !== 'undefined') ME = d.me; this.humans = d.humans.slice(); this.peerTeam = Object.assign({}, d.peerTeam); this.teamPeer = {}; for (const pid in this.peerTeam) this.teamPeer[this.peerTeam[pid]] = pid; }
@@ -266,14 +267,14 @@ const NET = {
     G.events.length = 0; RPL.on = recOn; this.log = log; for (const t of [...this.turns.keys()]) if (t <= d.last) this.turns.delete(t);
     for (let t = d.last + 1; t <= Math.max(this.maxTurn, d.last); t++) if (!this.turns.has(t)) this.turns.set(t, []);
     this.maxTurn = Math.max(this.maxTurn, d.last); this.pending = []; this.batch = []; this.desync = null; this.resyncs++; this._lagNote = false;
-    this.status = d.full ? (this.recon ? 'Reconnected — back in the match' : 'Rejoined the match') : 'Resynced with host'; if (this.recon) { this.recon = null; this.reconOK++; if (typeof onNetRecon === 'function') onNetRecon(false); }
+    this.status = d.full ? (this.recon ? 'Reconnected — back in the match' : 'Rejoined the match') : 'Resynced with host'; if (this.recon) { this.recon = null; this.migWait = null; this.reconOK++; if (typeof onNetRecon === 'function') onNetRecon(false); }
     if (typeof onNetResync === 'function') onNetResync();
   },
   // turn buffer health -> sim speed multiplier (smooths jitter instead of hard stalls)
   pace() { if (!this.online) return 1; const ahead = this.maxTurn - G.tick; return ahead > this.DELAY + 5 ? 1.3 : ahead > this.DELAY + 2 ? 1.08 : ahead <= 1 ? 0.85 : 1; },
   ready() {
     if (!this.online) return true; const ok = this.turns.has(G.tick + 1);
-    if (!this.host && this.recon) { if (this.now() - this.recon.t0 > this.RECON_MS) { this.giveUp(); return true; } this._askRejoin(); return false; }
+    if (!this.host && this.recon) { if (this.migWait && this.now() - this.migWait.t0 > this.migGrace) { const op = this.migWait.pid; this.migWait = null; this.recon = null; if (typeof onNetRecon === 'function') onNetRecon(false); this._migStart(op); return false; } if (this.now() - this.recon.t0 > this.RECON_MS) { this.giveUp(); return true; } this._askRejoin(); return false; }
     if (!this.host) { // v7.9.8: a guest that woke up with a hole in its turn stream (phone locked, tab asleep) asks the host to take it back
       if (ok) this._stallT = 0; else { const now = this.now(); if (!this._stallT) this._stallT = now; const hole = this.maxTurn > G.tick + 1;
         if (now - this._stallT > (hole ? 1500 : 10000)) this._askRejoin(); } }

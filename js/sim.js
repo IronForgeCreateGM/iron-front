@@ -44,7 +44,7 @@ function newGame(opts) {
   else if (HG) { const pool = { 0: [0, 1, 2, 3, 4, 5, 6, 7], 1: [2, 3, 4, 5, 6, 7, 0, 1] }, taken = new Set(); slots.forEach(sl => { sl.start = (pool[sl.ally ? 1 : 0]).find(k => !taken.has(k)); taken.add(sl.start); }); } // v6.0: Team A takes the valley seats 1-2, Team B the six warlord bases
   else { const taken = new Set(); slots.forEach(sl => { if (sl.start == null || sl.start < 0 || sl.start > 7 || taken.has(sl.start)) sl.start = null; else taken.add(sl.start); });
     slots.forEach(sl => { if (sl.start == null) { sl.start = (slots.length > 6 ? (sl.ally ? [3, 1, 5, 7, 2, 0, 4, 6] : [0, 2, 4, 6, 1, 3, 5, 7]) : (sl.ally ? [3, 1, 5, 2, 0, 4] : [0, 2, 4, 1, 3, 5])).find(k => !taken.has(k)); taken.add(sl.start); } }); }
-  G = { R, opts, r76: opts.r76 !== 0, nt: opts.nt !== 0, m7: opts.m7 === 0 || opts.nt === 0 ? 0 : opts.m7 == null ? 2 : opts.m7 | 0, f79: opts.f79 | 0, /* v7.7.9 AI: warheads fire, smarter recall, France GC fortress (0 = off for old replays) */ f80: opts.f80 | 0, /* v7.8.8 AI: idle air-stack flank strike + Grand Cannon nuke punish (0 = off for old replays) */ f81: opts.f81 | 0, /* v7.9.2 AI: gather the late-game air wing as one package (keep CAP if home is under air threat); bank gas for Titans vs Grand Cannons and push when they weaken */ f82: opts.f82 | 0, f83: opts.f83 | 0, /* v7.9.44 4c-math: Hard silo utility AI (range-aware load, utility targeting, no-deadlock fallback); 0 = off for old replays */ f84: opts.f84 | 0, /* v7.10.0 veterancy + Commander Powers + fire on the move; 0 = off for old replays */ dm: opts.dm | 0, /* v7.9.40 audit fix 6/8: 1 = Razorwheel map + Hard AI use the deterministic dsin/dcos/datan2/dhypot/dpow helpers instead of Math.* (0 = old Math.* path for old replays) */ /* v7.9.25 AI: attack groups score enemy buildings by value (economy first) over distance + tower cover (0 = off for old replays) */ /* level: 1 = v7.6.6 m7 a-d, 2 = + m7e/f + amove resume (v7.6.7), 3 = + m7g (built in v7.6.8 but OFF by default: even vs v7.6.7 in 20 seat games) */ tick: 0, time: 0, ents: [], projs: [], events: [], nid: 1, over: null, bver: 1, blockVer: 0, block: null,
+  G = { R, opts, r76: opts.r76 !== 0, nt: opts.nt !== 0, m7: opts.m7 === 0 || opts.nt === 0 ? 0 : opts.m7 == null ? 2 : opts.m7 | 0, f79: opts.f79 | 0, /* v7.7.9 AI: warheads fire, smarter recall, France GC fortress (0 = off for old replays) */ f80: opts.f80 | 0, /* v7.8.8 AI: idle air-stack flank strike + Grand Cannon nuke punish (0 = off for old replays) */ f81: opts.f81 | 0, /* v7.9.2 AI: gather the late-game air wing as one package (keep CAP if home is under air threat); bank gas for Titans vs Grand Cannons and push when they weaken */ f82: opts.f82 | 0, f83: opts.f83 | 0, /* v7.9.44 4c-math: Hard silo utility AI (range-aware load, utility targeting, no-deadlock fallback); 0 = off for old replays */ f84: opts.f84 | 0, /* v7.10.0 veterancy + Commander Powers + fire on the move; 0 = off for old replays */ f85: opts.f85 | 0, /* v7.10.1 pathing: choke/bridge cost, moving dens, hauler right-of-way, anti-oscillation stuck recovery (0 = off for old replays) */ dm: opts.dm | 0, /* v7.9.40 audit fix 6/8: 1 = Razorwheel map + Hard AI use the deterministic dsin/dcos/datan2/dhypot/dpow helpers instead of Math.* (0 = old Math.* path for old replays) */ /* v7.9.25 AI: attack groups score enemy buildings by value (economy first) over distance + tower cover (0 = off for old replays) */ /* level: 1 = v7.6.6 m7 a-d, 2 = + m7e/f + amove resume (v7.6.7), 3 = + m7g (built in v7.6.8 but OFF by default: even vs v7.6.7 in 20 seat games) */ tick: 0, time: 0, ents: [], projs: [], events: [], nid: 1, over: null, bver: 1, blockVer: 0, block: null,
     map: new Uint8Array(MW * MH), ore: new Float32Array(MW * MH), elev: new Float32Array(MW * MH), rich: new Uint8Array(MW * MH), bridge: new Uint8Array(MW * MH), forest: new Uint8Array(MW * MH), lvl: new Float32Array(MW * MH), tier: new Uint8Array(MW * MH), lava: new Uint8Array(MW * MH), ice: new Uint8Array(MW * MH),
     visT: [], seenT: [], zones: [], oreVer: 0, idDirty: true, players: [], hist: [] };
   G.dens = new Uint8Array(MW * MH);
@@ -953,7 +953,10 @@ function findPath(sx, sy, gx, gy) {
       if (!inb(nx, ny)) continue; const n = idx(nx, ny);
       if (cl[n] || g[n] && !gateOpen(n)) continue;
       if (dx && dy && (g[idx(nx, cy)] && !gateOpen(idx(nx, cy)) || g[idx(cx, ny)] && !gateOpen(idx(cx, ny)))) continue;
-      const ng = gs[c] + (dx && dy ? 1.414 : 1) + (G.near[n] ? 0.35 : 0) + (n !== goal ? G.dens[n] * 0.8 : 0);
+      // v7.10.1 (f85): bridges / narrow tiles cost more, dens weighs harder so columns and haulers peel around chokes instead of packing in
+      const densW = G.f85 ? (G._pathHarv ? 1.55 : 1.15) : 0.8;
+      const nearC = G.near[n] ? (G.f85 ? 0.55 : 0.35) : 0, brC = G.f85 && G.bridge && G.bridge[n] ? 0.45 : 0, densC = n !== goal ? G.dens[n] * densW : 0;
+      const ng = gs[c] + (dx && dy ? 1.414 : 1) + nearC + brC + densC;
       if (ng < gs[n]) { gs[n] = ng; par[n] = c; push(ng + H(nx, ny), n); }
     }
   }
@@ -978,7 +981,7 @@ function los(a, b) {
 function setPath(u, x, y) {
   u.dest = { x, y }; u.moveT = 0; u.lastP = { x: u.x, y: u.y };
   if (isAir(u)) u.path = [{ x: Math.max(0.5, Math.min(MW - 0.5, x)), y: Math.max(0.5, Math.min(MH - 0.5, y)) }];
-  else { G.curTeam = u.team; u.path = findPath(u.x, u.y, x, y); }
+  else { G.curTeam = u.team; G._pathHarv = u.t === 'harv' ? 1 : 0; u.path = findPath(u.x, u.y, x, y); G._pathHarv = 0; }
 }
 function orderMove(units, x, y, attackMove, queue) {
   units = units.filter(u => u.kind === 'u'); if (!units.length) return;
@@ -1091,7 +1094,10 @@ function stepGame() {
   // spatial hash for separation (v7.8.0)
   const hash = rebuildHash();
   G.dens.fill(0);
-  for (const e of G.ents) if (e.kind === 'u' && !e.path.length && !isAir(e)) { const i = idx(Math.floor(e.x), Math.floor(e.y)); if (G.dens[i] < 6) G.dens[i]++; }
+  for (const e of G.ents) if (e.kind === 'u' && !isAir(e)) {
+    if (!e.path.length) { const i = idx(Math.floor(e.x), Math.floor(e.y)); if (G.dens[i] < 6) G.dens[i]++; }
+    else if (G.f85) { const i = idx(Math.floor(e.x), Math.floor(e.y)); if (G.dens[i] < 6 && (G.tick + e.id) % 2 === 0) G.dens[i]++; } // v7.10.1: moving columns lightly raise dens so later pathers peel around packed chokes
+  }
   if (G.tick % 30 === 0) { for (let i = 0; i < G.ore.length; i++) if (G.oreMax[i] > 0 && G.ore[i] < G.oreMax[i]) { const was = G.ore[i]; G.ore[i] = Math.min(G.oreMax[i], G.ore[i] + ORE_REGROW * (was > 0 ? 1 : 0.5)); } G.oreVer++; }
   for (const e of G.ents) { if (e.hp <= 0) continue; G.curTeam = e.team; if (e.kind === 'b') stepBuilding(e); else stepUnit(e); }
   G.curTeam = null;
@@ -1351,7 +1357,17 @@ function stepUnit(u) {
     if (u.prevP) { const prog = dhypot(u.x - u.prevP.x, u.y - u.prevP.y); u.blockedT = prog < d.sp * DT * 0.25 ? (u.blockedT || 0) + DT : 0; }
     u.moveT += DT;
     if (u.moveT > 2) { // stuck detection
-      if (dhypot(u.x - u.lastP.x, u.y - u.lastP.y) < 0.3 && u.dest) { const dd = u.dest; u.stuckN = (u.stuckN || 0) + 1; if (u.stuckN > 3 && dhypot(u.x - dd.x, u.y - dd.y) < 3) { u.path = []; u.stuckN = 0; } else setPath(u, dd.x + (G.R() - 0.5) * u.stuckN, dd.y + (G.R() - 0.5) * u.stuckN); } else u.stuckN = 0;
+      if (dhypot(u.x - u.lastP.x, u.y - u.lastP.y) < 0.3 && u.dest) {
+        const dd = u.dest; u.stuckN = (u.stuckN || 0) + 1;
+        if (u.stuckN > 3 && dhypot(u.x - dd.x, u.y - dd.y) < 3) { u.path = []; u.stuckN = 0; }
+        else if (G.f85) { // v7.10.1: lateral nudge (perp to dest) with alternating side — avoids random oscillation at bridges/refineries
+          const dx = dd.x - u.x, dy = dd.y - u.y, len = dhypot(dx, dy) || 1, side = (u.stuckSide = -(u.stuckSide || 1));
+          const scale = u.t === 'harv' ? 1.35 : 1, off = (0.7 + 0.55 * Math.min(u.stuckN, 5)) * side * scale, px = -dy / len * off, py = dx / len * off;
+          const tx = dd.x + px + (G.R() - 0.5) * 0.35, ty = dd.y + py + (G.R() - 0.5) * 0.35;
+          if (u.t === 'harv') { const f = nearFree(Math.floor(tx), Math.floor(ty), 5); setPath(u, f[0] + 0.5, f[1] + 0.5); }
+          else setPath(u, tx, ty);
+        } else setPath(u, dd.x + (G.R() - 0.5) * u.stuckN, dd.y + (G.R() - 0.5) * u.stuckN);
+      } else u.stuckN = 0;
       u.moveT = 0; u.lastP = { x: u.x, y: u.y };
     }
   } else if (UT[u.t].turret && !u.tgt) u.tang = turnTo(u.tang, u.ang, 2 * DT);
@@ -1497,7 +1513,15 @@ function separate(hash) {
         let dx = a.x - b.x, dy = a.y - b.y, dd = dhypot(dx, dy); const min = ra + UT[b.t].r;
         if (dd >= min) continue;
         if (dd < 1e-4) { dx = G.R() - 0.5; dy = G.R() - 0.5; dd = dhypot(dx, dy); }
-        const soft = a.t === 'harv' && b.t === 'harv' ? 0.4 : 1, ov = (min - dd) * 0.5 * soft, am = a.path.length ? 0.3 : 1, bm = b.path.length ? 0.3 : 1, tot = am + bm;
+        let soft = a.t === 'harv' && b.t === 'harv' ? 0.4 : 1;
+        if (G.f85) { // v7.10.1: give haulers right-of-way vs army, and pack tighter push on bridges/narrow tiles
+          if ((a.t === 'harv') !== (b.t === 'harv')) soft = a.t === 'harv' || b.t === 'harv' ? 1.35 : soft;
+          const ai = idx(Math.floor(a.x), Math.floor(a.y)); if ((G.bridge && G.bridge[ai]) || (G.near && G.near[ai])) soft *= 1.25;
+        }
+        let am = a.path.length ? 0.3 : 1, bm = b.path.length ? 0.3 : 1;
+        if (G.f85 && a.t === 'harv' && b.t !== 'harv') { am *= 0.45; bm *= 1.55; } // army yields to the hauler
+        else if (G.f85 && b.t === 'harv' && a.t !== 'harv') { bm *= 0.45; am *= 1.55; }
+        const ov = (min - dd) * 0.5 * soft, tot = am + bm;
         const pa = ov * am / tot * 2 * 0.5, pb = ov * bm / tot * 2 * 0.5;
         const ax = a.x + dx / dd * pa, ay = a.y + dy / dd * pa, bx = b.x - dx / dd * pb, by = b.y - dy / dd * pb;
         G.curTeam = a.team; if (air || !blk(ax, ay)) { a.x = ax; a.y = ay; }
@@ -1552,7 +1576,8 @@ function harvest(h) {
       if (h.oreT == null || G.ore[h.oreT] <= 0) { h.hst = 'idle'; break; }
       const tx = h.oreT % MW + 0.5, ty = ((h.oreT / MW) | 0) + 0.5;
       if (dhypot(h.x - tx, h.y - ty) < 1.1) { h.path = []; h.hst = 'mine'; h.ang = turnTo(h.ang, datan2(ty - h.y, tx - h.x), 1); break; }
-      if (G.time - h.toT > 15) { h.hst = 'idle'; break; }
+      if (G.time - h.toT > 15) { h.hst = 'idle'; h.oreT = null; break; }
+      if (G.f85 && (h.stuckN || 0) > 2) { h.prefOre = null; h.oreT = null; h.hst = 'idle'; h.stuckN = 0; break; } // v7.10.1: jammed en route to a patch -> pick another field
       if (!h.path.length) setPath(h, tx, ty);
       break;
     }
@@ -1569,14 +1594,23 @@ function harvest(h) {
       break;
     }
     case 'ret': {
-      let r = null, bd = 1e9; for (const e of G.ents) if (e.team === h.team && (e.t === 'refinery' || e.t === 'cc') && e.sell < 0 && G.time - e.born > 1.5) { const busy = e.dockBy && e.dockBy !== h.id && byId(e.dockBy) ? 8 : 0; const d = dhypot(e.x - h.x, e.y - h.y) + busy; if (d < bd) { bd = d; r = e; } }
-      if (!r) break;
+      if (h.retT == null) h.retT = G.time;
+      // v7.10.1 (f85): also unload at the Command Yard when every refinery/CC is gone (haulers used to freeze forever with a full load)
+      let r = null, bd = 1e9; for (const e of G.ents) if (e.team === h.team && (e.t === 'refinery' || e.t === 'cc' || (G.f85 && e.t === 'hq')) && e.sell < 0 && G.time - e.born > 1.5) { const busy = e.dockBy && e.dockBy !== h.id && byId(e.dockBy) ? 8 : 0; const d = dhypot(e.x - h.x, e.y - h.y) + busy; if (d < bd) { bd = d; r = e; } }
+      if (!r) { if (G.f85) { h.path = []; if (G.time - h.retT > 8) h.retT = G.time; } break; } // nowhere to unload yet — wait without spinning A*
       const dock = { x: r.x, y: r.ty + r.h + 0.5 };
       const free = !r.dockBy || r.dockBy === h.id || !byId(r.dockBy) || byId(r.dockBy).hst !== 'unload' && byId(r.dockBy).dockR !== r.id;
       const dd = dhypot(h.x - dock.x, h.y - dock.y);
       if (free) { r.dockBy = h.id; h.dockR = r.id; }
-      if (free && dd < 0.9) { h.hst = 'unload'; h.path = []; h.ang = -Math.PI / 2; }
-      else if (!free && dd < 3) { h.path = []; } // wait in line
+      if (free && dd < 0.9) { h.hst = 'unload'; h.path = []; h.ang = -Math.PI / 2; h.retT = null; }
+      else if (!free && dd < 3) { // wait in line — v7.10.1 (f85): park to a side slot so the dock lane stays open for the unloading hauler
+        if (G.f85) { const side = ((h.id & 1) ? 1 : -1) * (1.6 + (h.id % 3) * 0.35); const wx = dock.x + side, wy = dock.y + 1.8;
+          if (dhypot(h.x - wx, h.y - wy) > 0.55 && (!h.path.length || G.tick % 30 === h.id % 30)) setPath(h, wx, wy); else if (dhypot(h.x - wx, h.y - wy) <= 0.55) h.path = []; }
+        else h.path = [];
+      }
+      else if (G.f85 && G.time - h.retT > 22) { // v7.10.1: a hauler jammed en route home re-paths beside the dock (nearFree) instead of sitting forever
+        const f = nearFree(Math.floor(dock.x + ((h.id & 1) ? 2.5 : -2.5)), Math.floor(dock.y + 2), 6); setPath(h, f[0] + 0.5, f[1] + 0.5); h.retT = G.time - 8;
+      }
       else if (!h.path.length || G.tick % 45 === h.id % 45) setPath(h, free ? dock.x : dock.x + 2.5, free ? dock.y : dock.y + 1.5);
       break;
     }
