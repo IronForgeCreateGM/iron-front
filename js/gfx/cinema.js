@@ -37,7 +37,7 @@ function cinPlaceIM(im, list, yOff) {
   im.count = list.length; im.instanceMatrix.needsUpdate = true;
 }
 function cinDispose() {
-  for (const k of ['sand', 'crater', 'casings', 'foam', 'atmos', 'trkMesh']) {
+  for (const k of ['sand', 'crater', 'casings', 'foam', 'atmos', 'trkMesh', 'oilMesh', 'blastCrater']) {
     const m = CIN[k]; if (!m) continue;
     if (R3.scene) R3.scene.remove(m); if (m.geometry) m.geometry.dispose();
     if (m.material) { if (m.material.map) m.material.map.dispose(); m.material.dispose(); }
@@ -181,12 +181,48 @@ function cinAtmosFrame(dt) {
 }
 function cinTracksInit() {
   if (CIN.trkMesh) return;
-  CIN.trkCap = 160; CIN.trkLife = new Float32Array(CIN.trkCap); CIN.trkLast = new Map();
+  CIN.trkCap = 200; CIN.trkLife = new Float32Array(CIN.trkCap); CIN.trkLast = new Map();
   const tg = new THREE.PlaneGeometry(0.55, 0.22); tg.rotateX(-Math.PI / 2);
   CIN.trkMesh = new THREE.InstancedMesh(tg, new THREE.MeshBasicMaterial({ color: 0x1a1814, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), CIN.trkCap);
   CIN.trkMesh.frustumCulled = false; CIN.trkMesh.renderOrder = 1; CIN.trkIdx = 0;
   for (let i = 0; i < CIN.trkCap; i++) CIN.trkMesh.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0));
   R3.scene.add(CIN.trkMesh);
+}
+function cinOilInit() {
+  if (CIN.oilMesh || cinLite()) return;
+  CIN.oilCap = 64; CIN.oilLife = new Float32Array(CIN.oilCap); CIN.oilIdx = 0;
+  const og = new THREE.CircleGeometry(0.55, 12); og.rotateX(-Math.PI / 2);
+  CIN.oilMesh = new THREE.InstancedMesh(og, new THREE.MeshBasicMaterial({ color: 0x0c0e10, transparent: true, opacity: 0.72, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5 }), CIN.oilCap);
+  CIN.oilMesh.frustumCulled = false; CIN.oilMesh.renderOrder = 1;
+  for (let i = 0; i < CIN.oilCap; i++) CIN.oilMesh.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0));
+  R3.scene.add(CIN.oilMesh);
+}
+function cinBlastCraterInit() {
+  if (CIN.blastCrater || cinLite()) return;
+  CIN.bcCap = 48; CIN.bcLife = new Float32Array(CIN.bcCap); CIN.bcIdx = 0;
+  const CRB = new MB(0); CRB.cyl('c', 0.5, 0.045, 0x241e18, PBR.CONC, 0, 0.01, 0, { seg: 10 }); CRB.cyl('c', 0.28, 0.055, 0x141210, PBR.DARKM, 0, 0.015, 0, { seg: 8 });
+  CIN.blastCrater = new THREE.InstancedMesh(CRB.build().c, pbrMaterial(), CIN.bcCap);
+  CIN.blastCrater.receiveShadow = true; CIN.blastCrater.frustumCulled = false;
+  for (let i = 0; i < CIN.bcCap; i++) CIN.blastCrater.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0));
+  R3.scene.add(CIN.blastCrater);
+}
+function cinOilSpawn(x, y, s) {
+  if (!CIN.on || cinLite()) return;
+  cinOilInit(); if (!CIN.oilMesh) return;
+  const i = CIN.oilIdx++ % CIN.oilCap; CIN.oilLife[i] = 22 + Math.random() * 12;
+  const sc = (s || 1) * (0.7 + Math.random() * 0.55);
+  _ce.set(0, Math.random() * 6.28, 0); _cq.setFromEuler(_ce); _cv.set(x, heightAt(x, y) + 0.042, y);
+  _cs.set(sc, 1, sc * (0.75 + Math.random() * 0.4)); CIN.oilMesh.setMatrixAt(i, _cm4.compose(_cv, _cq, _cs));
+  CIN.oilMesh.instanceMatrix.needsUpdate = true;
+}
+function cinCombatCrater(x, y, s) {
+  if (!CIN.on || cinLite()) return;
+  cinBlastCraterInit(); if (!CIN.blastCrater) return;
+  const i = CIN.bcIdx++ % CIN.bcCap; CIN.bcLife[i] = 28 + Math.random() * 16;
+  const sc = Math.max(0.55, Math.min(2.2, (s || 1) * 0.85));
+  _ce.set(0, Math.random() * 6.28, 0); _cq.setFromEuler(_ce); _cv.set(x, heightAt(x, y) + 0.012, y);
+  _cs.set(sc, 1, sc); CIN.blastCrater.setMatrixAt(i, _cm4.compose(_cv, _cq, _cs));
+  CIN.blastCrater.instanceMatrix.needsUpdate = true;
 }
 function cinTrackSpawn(x, y, ang) {
   if (!CIN.trkMesh) return;
@@ -194,6 +230,12 @@ function cinTrackSpawn(x, y, ang) {
   _ce.set(0, -ang, 0); _cq.setFromEuler(_ce); _cv.set(x, heightAt(x, y) + 0.045, y);
   _cs.set(0.85 + Math.random() * 0.35, 1, 1); CIN.trkMesh.setMatrixAt(i, _cm4.compose(_cv, _cq, _cs));
   CIN.trkMesh.instanceMatrix.needsUpdate = true;
+  // dual tread scars for heavy armour
+  if (Math.random() < 0.55) {
+    const side = 0.18 + Math.random() * 0.08, j = CIN.trkIdx++ % CIN.trkCap; CIN.trkLife[j] = 12 + Math.random() * 6;
+    _cv.set(x + Math.cos(ang + 1.57) * side, heightAt(x, y) + 0.044, y + Math.sin(ang + 1.57) * side);
+    CIN.trkMesh.setMatrixAt(j, _cm4.compose(_cv, _cq, _cs));
+  }
 }
 function cinEjectShell(e, rs) {
   const w = UT[e.t] && UT[e.t].wpn, Wp = w && typeof W !== 'undefined' ? W[w] : null;
@@ -202,9 +244,19 @@ function cinEjectShell(e, rs) {
   const x = (rs ? rs.x : e.x) + c * 0.5 - s * side * 0.35, y = (rs ? rs.y : e.y) + s * 0.5 + c * side * 0.35, z = heightAt(x, y) + 0.45;
   if (typeof FX !== 'undefined' && FX.spark) FX.spark.spawn(x, y, z, c * 0.6 + rnd(0.3), s * 0.6 + rnd(0.3), -0.5, 0.35, 0.04, 0.02, 0.85, 0.72, 0.4, 0.9, 4, 0);
 }
+function cinDecalsFade(mesh, life, cap, dt, baseLife) {
+  if (!mesh || !life) return;
+  let dirty = false;
+  for (let i = 0; i < cap; i++) {
+    if (life[i] <= 0) continue;
+    life[i] -= dt; dirty = true;
+    if (life[i] <= 0) { mesh.setMatrixAt(i, _cm4.makeScale(0, 0, 0)); continue; }
+  }
+  if (dirty) mesh.instanceMatrix.needsUpdate = true;
+}
 function cinTracksFrame(dt) {
   if (!CIN.on || cinLite()) return;
-  cinTracksInit();
+  cinTracksInit(); cinOilInit(); cinBlastCraterInit();
   let dirty = false;
   for (let i = 0; i < CIN.trkCap; i++) {
     if (CIN.trkLife[i] <= 0) continue;
@@ -214,6 +266,8 @@ function cinTracksFrame(dt) {
     CIN.trkMesh.getMatrixAt(i, _cm4); _cm4.decompose(_cv, _cq, _cs); _cs.x *= 0.99 + k * 0.01; CIN.trkMesh.setMatrixAt(i, _cm4.compose(_cv, _cq, _cs));
   }
   if (dirty) CIN.trkMesh.instanceMatrix.needsUpdate = true;
+  cinDecalsFade(CIN.oilMesh, CIN.oilLife, CIN.oilCap, dt, 22);
+  cinDecalsFade(CIN.blastCrater, CIN.bcLife, CIN.bcCap, dt, 28);
   const v = R3.view;
   for (const e of G.ents) {
     if (e.kind !== 'u' || e.hp <= 0) continue;
@@ -222,7 +276,12 @@ function cinTracksFrame(dt) {
     if (!e.path || !e.path.length) continue;
     const last = CIN.trkLast.get(e.id) || { x: rs.x, y: rs.y, t: 0 };
     const dist = Math.hypot(rs.x - last.x, rs.y - last.y);
-    if (dist > 0.55) { cinTrackSpawn(rs.x, rs.y, rs.ang); if (dist > 0.9 && Math.random() < dt * 6 * FX.mul) puff(rs.x - Math.cos(rs.ang) * d.r, rs.y - Math.sin(rs.ang) * d.r, heightAt(rs.x, rs.y) + 0.06, 0.2, 0.8, 0.5, 0.4, 0.12); last.x = rs.x; last.y = rs.y; }
+    const heavy = e.t === 'heavy' || e.t === 'tsar' || e.t === 'arty' || d.mech;
+    if (dist > (heavy ? 0.4 : 0.55)) {
+      cinTrackSpawn(rs.x, rs.y, rs.ang);
+      if (dist > 0.7 && Math.random() < dt * (heavy ? 14 : 6) * FX.mul) puff(rs.x - Math.cos(rs.ang) * d.r, rs.y - Math.sin(rs.ang) * d.r, heightAt(rs.x, rs.y) + 0.06, heavy ? 0.32 : 0.2, heavy ? 1.1 : 0.8, 0.48, 0.42, 0.14);
+      last.x = rs.x; last.y = rs.y;
+    }
     CIN.trkLast.set(e.id, last);
     if (e.lastFire && G.time - e.lastFire < 0.14 && (!G.opts.fog || visibleTo0(e))) cinEjectShell(e, rs);
   }
@@ -328,6 +387,9 @@ function cinApplyQuality(q) {
   if (CIN.sand) CIN.sand.visible = CIN.on;
   if (CIN.crater) CIN.crater.visible = CIN.on;
   if (CIN.casings) CIN.casings.visible = CIN.on;
+  if (CIN.oilMesh) CIN.oilMesh.visible = CIN.on;
+  if (CIN.blastCrater) CIN.blastCrater.visible = CIN.on;
+  if (CIN.trkMesh) CIN.trkMesh.visible = CIN.on;
   if (CIN.foam) CIN.foam.visible = CIN.on;
   if (CIN.trkMesh) CIN.trkMesh.visible = CIN.on;
   if (CIN.weatherSys) CIN.weatherSys.mesh.visible = CIN.weather;

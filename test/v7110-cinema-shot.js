@@ -19,12 +19,21 @@ async function battle(pg) {
     for (let i = 0; i < 80; i++) NET.tick();
     const hx = h.x, hy = h.y;
     for (let i = 0; i < 8; i++) addU('heavy', ME, hx + 4 + (i % 4) * 1.4, hy + 3 + ((i / 4) | 0) * 1.6);
+    for (let i = 0; i < 4; i++) addU('arty', ME, hx + 5 + i * 1.5, hy + 1.5);
     for (let i = 0; i < 6; i++) addU('scout', ME, hx + 3 + i * 1.2, hy + 6);
     for (let i = 0; i < 10; i++) addU('rifle', ME, hx + 2 + i * 0.55, hy + 7.5);
     for (let i = 0; i < 8; i++) addU('heavy', 1, hx + 10 + (i % 4) * 1.4, hy + 4 + ((i / 4) | 0) * 1.6);
     for (let i = 0; i < 6; i++) addU('scout', 1, hx + 12 + i * 1.1, hy + 7);
-    for (let i = 0; i < 4; i++) { const u = addU('jet', ME, hx + 6 + i, hy + 2); if (u) { u.z = 4; u.js = 'fly'; } }
+    for (let i = 0; i < 4; i++) { const u = addU('jet', ME, hx + 6 + i, hy + 2); if (u) { u.z = 4; u.js = 'fly'; u.ang = -0.4; } }
     for (let i = 0; i < 3; i++) { const u = addU('gunship', 1, hx + 14 + i, hy + 5); if (u) u.z = 2.5; }
+    // Pass 2: damage some units/buildings so smoke/sparks read in AFTER shots
+    for (const e of G.ents) {
+      if (e.team === ME && e.t === 'heavy' && e.kind === 'u') e.hp = e.mhp * 0.32;
+      if (e.team === 1 && e.t === 'heavy' && e.kind === 'u') e.hp = e.mhp * 0.28;
+      if (e.t === 'factory' || e.t === 'power') e.hp = e.mhp * 0.4;
+    }
+    // nudge heavies so tread tracks accumulate
+    for (const e of G.ents) if (e.t === 'heavy' && e.kind === 'u') { e.path = [{ x: e.x + 3, y: e.y + 1 }]; e.ang = 0.3; }
     updFog(); jumpTo(hx + 8, hy + 5, true); R3.cam.td = R3.cam.d = 28;
   });
   for (let i = 0; i < 40; i++) await pg.evaluate(() => { for (let k = 0; k < 3; k++) NET.tick(); });

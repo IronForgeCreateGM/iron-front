@@ -1,6 +1,6 @@
 'use strict';
 // ===== Procedural PBR models: merged geometry with per-vertex color + pbr(metal, rough, emissive) =====
-const PBR = { PAINT: [0.12, 0.62, 0], METAL: [0.7, 0.48, 0], DARKM: [0.45, 0.62, 0], RUB: [0, 0.92, 0], CONC: [0, 0.9, 0], GLASS: [0.1, 0.18, 0.12], CLOTH: [0, 0.9, 0.001], ACC: [0.1, 0.5, 0.25], BPAINT: [0.1, 0.66, 0], GLOW: [0, 0.5, 2.0], GLOW2: [0, 0.5, 1.4], ORE: [0.55, 0.28, 0.22] };
+const PBR = { PAINT: [0.12, 0.62, 0], METAL: [0.7, 0.48, 0], DARKM: [0.45, 0.62, 0], RUB: [0, 0.92, 0], CONC: [0, 0.9, 0], GLASS: [0.1, 0.18, 0.12], CLOTH: [0, 0.9, 0.001], ACC: [0.1, 0.5, 0.25], BPAINT: [0.1, 0.66, 0], GLOW: [0, 0.5, 2.0], GLOW2: [0, 0.5, 1.4], ORE: [0.55, 0.28, 0.38] }; // Pass 2: hotter cyan ore emissive
 const COL = { STEEL: 0x585d61, DARK: 0x2a2c2b, GUN: 0x1b1c1c, RUB: 0x151617, LIGHT: 0x8e8f88, KHAKI: 0x6b6446, PANTS: 0x4a4a36, WHITE: 0xc8c8c0, YEL: 0xb88a1c, GLASS: 0x86d4ff, HEAD: 0xfff1c4, RED: 0xff3322, GRN: 0x33ff66, CONC: 0x8d9094, CONCD: 0x6c6f73, SKIN: 0xd9a37a, ORE: 0xffc23a, SAND: 0xa59872 };
 let PBR_MAT = null;
 const GLSL_NOISE_M = `
@@ -24,7 +24,7 @@ function fowPatch(sh) {
 }
 function pbrMaterial() {
   if (PBR_MAT) return PBR_MAT;
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, envMapIntensity: 0.42 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, envMapIntensity: 0.72 });
   m.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 pbr;\nvarying vec3 vPbr;\nvarying vec3 vLoc;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = pbr; vLoc = position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPbr;\nvarying vec3 vLoc;\n' + GLSL_NOISE_M)
@@ -35,23 +35,26 @@ function pbrMaterial() {
           diffuseColor.rgb *= mix(1.0, mix(0.78, 1.08, smoothstep(0.42, 0.52, cm)) * mix(1.0, 0.86, smoothstep(0.6, 0.66, cm)), paint);
           float gr = vnoise3(vLoc.xz * 22.0 + vLoc.y * 17.0);
           diffuseColor.rgb *= 1.0 - 0.22 * gr * gr;
-          float dirt = (1.0 - smoothstep(0.02, 0.3, vLoc.y)) * (1.0 - step(0.004, vPbr.z)); // blender-trial: glb aircraft carry pbr.z=0.005 -> no ground dirt
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.105, 0.075), dirt * 0.5);
-          // v7.11.0: panel seams + rivets + fine scratches on metallic/paint hulls (reads at RTS zoom without muddy contrast)
+          float dirt = (1.0 - smoothstep(0.02, 0.3, vLoc.y)) * (1.0 - step(0.004, vPbr.z));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.105, 0.075), dirt * 0.55);
+          // Pass 2: brushed military steel — seams, rivets, scratches, anisotropic sheen (team paint stays vivid)
           float metalish = step(0.35, vPbr.x);
-          float seam = max(smoothstep(0.015, 0.0, abs(fract(vLoc.x * 4.2 + 0.5) - 0.5)), smoothstep(0.015, 0.0, abs(fract(vLoc.z * 3.6 + 0.5) - 0.5)));
-          diffuseColor.rgb *= 1.0 - seam * (0.18 + 0.12 * metalish) * paint;
-          float riv = step(0.92, vnoise3(floor(vLoc.xz * 9.0) + vLoc.y * 3.0));
-          diffuseColor.rgb += riv * metalish * 0.08;
-          float scratch = smoothstep(0.72, 0.9, vnoise3(vLoc.xz * 38.0 + vLoc.y * 11.0)) * paint;
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.72, scratch * 0.35);
+          float seam = max(smoothstep(0.012, 0.0, abs(fract(vLoc.x * 4.6 + 0.5) - 0.5)), smoothstep(0.012, 0.0, abs(fract(vLoc.z * 4.0 + 0.5) - 0.5)));
+          seam = max(seam, smoothstep(0.01, 0.0, abs(fract(vLoc.y * 5.5) - 0.5)) * 0.7);
+          diffuseColor.rgb *= 1.0 - seam * (0.22 + 0.14 * metalish) * paint;
+          float riv = step(0.90, vnoise3(floor(vLoc.xz * 10.0) + vLoc.y * 3.5));
+          diffuseColor.rgb += riv * metalish * 0.11;
+          float scratch = smoothstep(0.68, 0.9, vnoise3(vLoc.xz * 42.0 + vLoc.y * 14.0)) * paint;
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.68, scratch * 0.4);
+          float brush = abs(sin(vLoc.x * 48.0 + vLoc.z * 6.0)) * metalish * 0.06;
+          diffuseColor.rgb += brush;
         }`)
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vPbr.x;')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vPbr.y * (1.0 - step(0.5, vPbr.x) * 0.08);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vPbr.z;');
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(vPbr.x, min(1.0, vPbr.x * 1.15), step(0.4, vPbr.x));')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vPbr.y * (1.0 - step(0.5, vPbr.x) * 0.16); roughnessFactor = mix(roughnessFactor, roughnessFactor * 0.85, (1.0 - smoothstep(0.02, 0.25, vLoc.y)) * 0.4);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vPbr.z * 1.35;');
     fowPatch(sh);
   };
-  m.customProgramCacheKey = () => 'pbrv3';
+  m.customProgramCacheKey = () => 'pbrv4';
   return PBR_MAT = m;
 }
 // instanced meshes WITH per-instance colour need their own material: three r149 keeps one program per material and does not
@@ -132,10 +135,16 @@ const UNIT_MODELS = {
     B.box('body', 1.02, 0.22, 0.6, 'T', PBR.PAINT, -0.03, 0.36, 0); B.box('body', 0.28, 0.15, 0.58, 'T', PBR.PAINT, 0.52, 0.31, 0, { rz: -0.55 });
     for (const z of [-0.36, 0.36]) B.box('body', 1.0, 0.13, 0.04, 'TD', PBR.PAINT, 0, 0.27, z);
     B.box('body', 0.3, 0.06, 0.4, COL.DARK, PBR.DARKM, -0.36, 0.49, 0);
+    // Pass 2: reactive armor plates, fuel drums, twin exhaust, antenna
+    for (const [x, z] of [[-0.15, 0.32], [0.1, 0.32], [-0.15, -0.32], [0.1, -0.32]]) B.box('body', 0.18, 0.1, 0.06, COL.STEEL, PBR.METAL, x, 0.44, z, { bevel: 0.02 });
+    for (const z of [-0.22, 0.22]) B.cyl('body', 0.07, 0.22, COL.DARK, PBR.DARKM, -0.48, 0.42, z, { rz: Math.PI / 2, seg: 8 });
+    for (const z of [-0.14, 0.14]) B.cyl('body', 0.028, 0.18, COL.GUN, PBR.DARKM, -0.58, 0.48, z, { seg: 6 });
+    B.cyl('body', 0.008, 0.55, COL.GUN, PBR.DARKM, -0.2, 0.72, 0.22, { seg: 4 });
     for (const z of [-0.2, 0.2]) { B.glow('body', 0.03, 0.05, 0.07, COL.HEAD, 0.62, 0.36, z); B.cyl('body', 0.035, 0.16, COL.GUN, PBR.DARKM, -0.56, 0.42, z, { rz: Math.PI / 2 }); }
     B.piv.turret = [-0.04, 0.48, 0];
     B.box('turret', 0.56, 0.18, 0.46, 'T', PBR.PAINT, 0, 0.09, 0); B.box('turret', 0.2, 0.14, 0.4, 'TD', PBR.PAINT, -0.3, 0.08, 0);
     B.box('turret', 0.12, 0.14, 0.3, COL.STEEL, PBR.METAL, 0.3, 0.08, 0);
+    for (const z of [-0.2, 0.2]) B.box('turret', 0.14, 0.08, 0.05, COL.STEEL, PBR.METAL, 0.05, 0.14, z, { bevel: 0.015 }); // side ERA
     B.barrel('turret', 0.6, 0.038, 0.32, 0.09, 0.08, 0); B.barrel('turret', 0.6, 0.038, 0.32, 0.09, -0.08, 0);
     B.cyl('turret', 0.08, 0.05, 'TD', PBR.PAINT, -0.08, 0.2, 0.12); B.box('turret', 0.1, 0.06, 0.06, COL.GUN, PBR.DARKM, -0.08, 0.25, 0.12); B.glow('turret', 0.05, 0.03, 0.03, 'T', -0.41, 0.12, 0);
     B.cyl('turret', 0.006, 0.5, COL.GUN, PBR.DARKM, -0.28, 0.42, -0.16, { seg: 4 });
@@ -145,9 +154,15 @@ const UNIT_MODELS = {
     tracks(B, 1.0, 0.62, 0.2, 5);
     B.box('body', 0.92, 0.16, 0.48, 'T', PBR.PAINT, 0, 0.28, 0); B.box('body', 0.18, 0.08, 0.5, COL.STEEL, PBR.METAL, -0.48, 0.2, 0);
     for (const z of [-0.18, 0.18]) B.box('body', 0.06, 0.12, 0.06, COL.DARK, PBR.DARKM, -0.52, 0.12, z);
+    // Pass 2: ammo crates + twin exhaust + antenna
+    for (const z of [-0.16, 0.16]) B.box('body', 0.14, 0.1, 0.12, COL.KHAKI, PBR.CLOTH, -0.28, 0.4, z, { bevel: 0.02 });
+    for (const z of [-0.1, 0.1]) B.cyl('body', 0.022, 0.14, COL.GUN, PBR.DARKM, -0.5, 0.4, z, { seg: 6 });
+    B.cyl('body', 0.006, 0.42, COL.GUN, PBR.DARKM, -0.22, 0.58, 0.18, { seg: 4 });
     B.glow('body', 0.03, 0.04, 0.06, COL.HEAD, 0.47, 0.3, 0.15); B.glow('body', 0.03, 0.04, 0.06, COL.HEAD, 0.47, 0.3, -0.15);
     B.piv.turret = [-0.08, 0.36, 0];
     B.box('turret', 0.5, 0.22, 0.42, 'T', PBR.PAINT, -0.02, 0.11, 0); B.box('turret', 0.5, 0.04, 0.44, 'TD', PBR.PAINT, -0.02, 0.23, 0);
+    // sandbagged turret emplacement ring
+    for (let k = 0; k < 8; k++) { const a = k * 0.785; B.cyl('turret', 0.07, 0.1, COL.SAND, PBR.CLOTH, Math.cos(a) * 0.32, 0.02, Math.sin(a) * 0.28, { rz: Math.PI / 2, ry: -a, seg: 6 }); }
     B.barrel('turret', 0.95, 0.045, 0.15, 0.14, 0, 0.42); B.cyl('turret', 0.07, 0.3, COL.STEEL, PBR.METAL, 0.18, 0.17, 0, { rz: 0.42 - Math.PI / 2 });
     B.glow('turret', 0.04, 0.03, 0.03, 'T', -0.28, 0.14, 0.15);
     B.piv.tip = 0.95;
@@ -228,7 +243,7 @@ const UNIT_MODELS = {
     const wing = new THREE.Shape(); wing.moveTo(0.15, 0); wing.lineTo(-0.35, 0.62); wing.lineTo(-0.5, 0.62); wing.lineTo(-0.4, 0); wing.lineTo(-0.5, -0.62); wing.lineTo(-0.35, -0.62); wing.lineTo(0.15, 0);
     const wg = new THREE.ExtrudeGeometry(wing, { depth: 0.025, bevelEnabled: false }); wg.rotateX(Math.PI / 2); B.add('body', wg, 'T', PBR.PAINT, 0, 0.0, 0);
     for (const z of [0.12, -0.12]) B.box('body', 0.22, 0.25, 0.02, 'TD', PBR.PAINT, -0.6, 0.13, z, { rx: z > 0 ? -0.35 : 0.35, bevel: 0 });
-    B.cyl('body', 0.07, 0.06, COL.DARK, PBR.DARKM, -0.72, 0, 0, { rz: Math.PI / 2 }); B.glow('body', 0.02, 0.1, 0.1, 0xff8a3a, -0.76, 0, 0);
+    B.cyl('body', 0.07, 0.06, COL.DARK, PBR.DARKM, -0.72, 0, 0, { rz: Math.PI / 2 }); B.glow('body', 0.035, 0.14, 0.14, 0xff8a3a, -0.78, 0, 0); // brighter afterburner core
     for (const z of [0.3, -0.3]) B.cyl('body', 0.035, 0.28, COL.STEEL, PBR.METAL, -0.15, -0.05, z, { rz: Math.PI / 2, seg: 8 });
     B.glow('body', 0.03, 0.02, 0.03, COL.RED, -0.5, 0.02, 0.62); B.glow('body', 0.03, 0.02, 0.03, COL.GRN, -0.5, 0.02, -0.62); B.glow('body', 0.08, 0.015, 0.05, 'TA', -0.3, 0.03, 0.35); B.glow('body', 0.08, 0.015, 0.05, 'TA', -0.3, 0.03, -0.35);
     B.piv.tip = 0.3;
@@ -262,6 +277,7 @@ const UNIT_MODELS = {
     for (const x of [-0.5, 0.5]) for (const z of [-0.2, 0.2]) B.cyl('body', 0.04, 0.12, COL.DARK, PBR.DARKM, x, -0.28, z);
     B.cyl('body', 0.05, 0.05, COL.DARK, PBR.DARKM, -0.62, 0.47, 0); for (const r of [0, Math.PI / 2]) B.box('body', 1.2, 0.012, 0.06, COL.GUN, PBR.DARKM, -0.62, 0.48, 0, { bevel: 0, ry: r + 0.4 }); // v6.3: rear rotor blades (was an opaque disc hiding the roof cross)
     B.cyl('rotor', 0.05, 0.05, COL.DARK, PBR.DARKM, 0, 0, 0); B.box('rotor', 1.5, 0.015, 0.08, COL.GUN, PBR.DARKM, 0, 0.02, 0, { bevel: 0 }); B.box('rotor', 0.08, 0.015, 1.5, COL.GUN, PBR.DARKM, 0, 0.02, 0, { bevel: 0 });
+    B.cyl('rotor', 0.78, 0.005, 0x222428, [0.05, 0.55, 0.1], 0, 0.01, 0, { seg: 18 }); // Pass 2: blurred rotor disc
     // v6.3 Seraph Medevac: white medical side panels with green crosses, belly beam emitter, green nav strobes
     for (const z of [-0.235, 0.235]) { B.box('body', 0.46, 0.26, 0.012, 0xeef2ee, PBR.PAINT, 0.05, 0.02, z, { bevel: 0 }); B.glow('body', 0.3, 0.07, 0.016, COL.GRN, 0.05, 0.02, z * 1.02); B.glow('body', 0.07, 0.2, 0.016, COL.GRN, 0.05, 0.02, z * 1.02); }
     B.box('body', 0.34, 0.012, 0.34, 0xeef2ee, PBR.PAINT, 0.12, 0.215, 0, { bevel: 0 }); B.glow('body', 0.24, 0.016, 0.07, COL.GRN, 0.12, 0.222, 0); B.glow('body', 0.07, 0.016, 0.24, COL.GRN, 0.12, 0.222, 0);
@@ -274,10 +290,14 @@ const UNIT_MODELS = {
     B.cyl('body', 0.07, 0.75, 'T', PBR.PAINT, -0.65, 0.05, 0, { rz: Math.PI / 2, rt: 0.04 }); B.box('body', 0.14, 0.26, 0.03, 'TD', PBR.PAINT, -1.0, 0.15, 0);
     B.cyl('body', 0.09, 0.02, COL.DARK, PBR.DARKM, -1.0, 0.1, 0.05, { rx: Math.PI / 2 });
     B.box('body', 0.16, 0.04, 0.95, COL.DARK, PBR.DARKM, -0.05, -0.04, 0); for (const z of [-0.45, 0.45]) { B.cyl('body', 0.05, 0.3, COL.STEEL, PBR.METAL, 0, -0.1, z, { rz: Math.PI / 2 }); B.glow('body', 0.03, 0.03, 0.03, z > 0 ? COL.GRN : COL.RED, -0.05, -0.02, z * 1.08); }
+    // Pass 2: stub-wing rocket pods + chin gun
+    for (const z of [-0.38, 0.38]) { B.box('body', 0.35, 0.06, 0.08, COL.STEEL, PBR.METAL, -0.05, -0.12, z, { bevel: 0.015 }); for (let k = 0; k < 3; k++) B.cyl('body', 0.018, 0.22, COL.GUN, PBR.DARKM, 0.12, -0.12, z - 0.025 + k * 0.025, { rz: Math.PI / 2, seg: 6 }); }
+    B.cyl('body', 0.03, 0.28, COL.GUN, PBR.DARKM, 0.42, -0.18, 0, { rz: Math.PI / 2, seg: 8 });
     for (const z of [-0.18, 0.18]) B.box('body', 0.6, 0.025, 0.025, COL.GUN, PBR.DARKM, 0, -0.27, z, { bevel: 0 });
     B.cyl('body', 0.05, 0.12, COL.DARK, PBR.DARKM, 0, 0.27, 0);
     B.piv.rotor = [0, 0.34, 0];
     B.cyl('rotor', 0.05, 0.05, COL.DARK, PBR.DARKM, 0, 0, 0); B.box('rotor', 1.9, 0.015, 0.09, COL.GUN, PBR.DARKM, 0, 0.02, 0, { bevel: 0 }); B.box('rotor', 0.09, 0.015, 1.9, COL.GUN, PBR.DARKM, 0, 0.02, 0, { bevel: 0 });
+    B.cyl('rotor', 0.92, 0.006, 0x222428, [0.05, 0.55, 0.12], 0, 0.012, 0, { seg: 20 }); // Pass 2: blurred rotor disc
     B.piv.tip = 0.5;
   },
   drone(B) { // v7.0 Iran Shahed-style loitering munition: slim fuselage, clipped delta wing, tip fins, pusher prop, red warhead
@@ -426,8 +446,9 @@ const BLD_MODELS = {
     B.cyl('body', 0.05, 1.6, COL.STEEL, PBR.METAL, 1.25, 0.95, -1.15); B.box('body', 1.5, 0.08, 0.08, COL.YEL, PBR.PAINT, 0.6, 1.72, -1.15); B.cyl('body', 0.01, 0.5, COL.GUN, PBR.DARKM, 0.0, 1.45, -1.15, { seg: 4 });
     B.glow('body', 0.06, 0.06, 0.06, COL.RED, 1.25, 1.78, -1.15);
     for (const [x, z] of [[-1.2, -1.2], [-0.4, -1.2]]) { B.box('body', 0.3, 0.12, 0.3, COL.DARK, PBR.DARKM, x, 0.98, z); B.cyl('body', 0.1, 0.03, COL.GUN, PBR.DARKM, x, 1.06, z); }
+    // Pass 2: larger rotating radar dish + mast
     B.piv.spin = [-0.8, 0.92, 0.3];
-    B.cyl('spin', 0.04, 0.4, COL.STEEL, PBR.METAL, 0, 0.2, 0); B.sph('spin', 0.32, COL.LIGHT, PBR.METAL, 0.06, 0.52, 0, { half: true, rz: -1.25, sy: 0.45 }); B.glow('spin', 0.03, 0.03, 0.03, COL.RED, 0.2, 0.55, 0);
+    B.cyl('spin', 0.05, 0.55, COL.STEEL, PBR.METAL, 0, 0.28, 0); B.sph('spin', 0.42, COL.LIGHT, PBR.METAL, 0.08, 0.62, 0, { half: true, rz: -1.15, sy: 0.42 }); B.torus('spin', 0.38, 0.018, COL.STEEL, PBR.METAL, 0.08, 0.55, 0, { rx: Math.PI / 2, seg: 18 }); B.glow('spin', 0.04, 0.04, 0.04, COL.RED, 0.28, 0.62, 0);
   },
   power(B) {
     foundation(B, 2, 2);
@@ -435,10 +456,12 @@ const BLD_MODELS = {
     for (const x of [-0.45, 0.45]) {
       B.cyl('body', 0.36, 0.7, COL.LIGHT, PBR.PAINT, x, 0.5, -0.32, { rt: 0.27, seg: 20 }); B.cyl('body', 0.27, 0.5, COL.LIGHT, PBR.PAINT, x, 1.1, -0.32, { rt: 0.31, seg: 20 });
       B.torus('body', 0.3, 0.025, 'TA', PBR.GLOW2, x, 1.33, -0.32, { rx: Math.PI / 2 }); B.cyl('body', 0.26, 0.02, 'TL', PBR.GLOW2, x, 1.31, -0.32, { seg: 20 });
+      B.glow('body', 0.2, 0.08, 0.2, 0xffcc66, x, 1.38, -0.32); // Pass 2: hotter cooling-tower cores
       for (let i = 0; i < 3; i++) B.torus('body', 0.33 - i * 0.02, 0.012, COL.CONCD, PBR.CONC, x, 0.3 + i * 0.25, -0.32, { rx: Math.PI / 2 });
     }
     for (const x of [-0.6, -0.2, 0.2, 0.6]) { B.box('body', 0.18, 0.2, 0.18, COL.DARK, PBR.DARKM, x, 0.68, 0.5); B.cyl('body', 0.03, 0.12, COL.LIGHT, PBR.PAINT, x, 0.84, 0.5, { seg: 8 }); }
     B.piv.glow = [0, 0, 0]; B.glow('glow', 1.3, 0.04, 0.05, 'T', 0, 0.22, 0.9);
+    B.piv.smoke = [-0.45, 1.45, -0.32]; // cooling steam spawn
   },
   refinery(B) {
     foundation(B, 3, 3);
@@ -467,6 +490,7 @@ const BLD_MODELS = {
     B.cyl('body', 1.2, 2.6, 'T', PBR.PAINT, 0, 0.85, -0.2, { rz: Math.PI / 2, seg: 18 });
     for (let i = 0; i < 5; i++) B.torus('body', 1.21, 0.02, COL.DARK, PBR.DARKM, -1.2 + i * 0.6, 0.85, -0.2, { ry: Math.PI / 2, seg: 18 });
     B.box('body', 1.3, 0.7, 0.05, COL.DARK, PBR.DARKM, 0, 0.5, 1.02); for (let i = 0; i < 7; i++) B.box('body', 1.3, 0.015, 0.06, COL.GUN, PBR.DARKM, 0, 0.22 + i * 0.09, 1.05, { bevel: 0 });
+    B.glow('body', 1.15, 0.55, 0.04, 0xffaa44, 0, 0.5, 1.04); // Pass 2: glowing factory bay doors
     for (const x of [-0.75, 0.75]) { B.box('body', 0.1, 0.8, 0.12, COL.YEL, PBR.PAINT, x, 0.55, 1.02); B.glow('body', 0.08, 0.08, 0.04, 0xffaa22, x, 1.0, 1.06); }
     B.box('body', 0.6, 0.5, 0.8, COL.LIGHT, PBR.PAINT, 1.05, 0.4, 0.55); windows(B, 1.36, 0.45, 0.55, 0.6, 'z', 3);
     B.cyl('body', 0.12, 0.9, COL.DARK, PBR.DARKM, -1.05, 1.4, -1.1); B.glow('body', 0.06, 0.06, 0.06, COL.RED, -1.05, 1.88, -1.1);
@@ -478,8 +502,9 @@ const BLD_MODELS = {
     B.sph('body', 0.62, COL.GLASS, PBR.GLASS, 0, 0.6, 0, { half: true, seg: 24 }); B.sph('body', 0.3, 'TL', PBR.GLOW2, 0, 0.6, 0, { seg: 12 });
     for (const [x, z] of [[0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) { B.cyl('body', 0.05, 0.5, COL.STEEL, PBR.METAL, x, 0.85, z, { seg: 8 }); B.glow('body', 0.07, 0.07, 0.07, 'T', x, 1.12, z); }
     windows(B, 0, 0.36, 0.81, 1.3, 'x', 5);
+    // Pass 2: rotating radar dish array
     B.piv.spin = [0, 1.22, 0];
-    B.cyl('spin', 0.025, 0.2, COL.STEEL, PBR.METAL, 0, 0, 0); B.box('spin', 0.7, 0.03, 0.04, 'TL', PBR.GLOW, 0, 0.1, 0, { bevel: 0 }); B.box('spin', 0.04, 0.03, 0.7, 'TL', PBR.GLOW, 0, 0.1, 0, { bevel: 0 });
+    B.cyl('spin', 0.03, 0.28, COL.STEEL, PBR.METAL, 0, 0.05, 0); B.sph('spin', 0.36, COL.LIGHT, PBR.METAL, 0.05, 0.32, 0, { half: true, rz: -1.1, sy: 0.4 }); B.torus('spin', 0.32, 0.015, 'TL', PBR.GLOW2, 0.05, 0.28, 0, { rx: Math.PI / 2, seg: 20 }); B.glow('spin', 0.04, 0.04, 0.04, 'TL', 0.22, 0.34, 0);
   },
   turret(B) {
     B.cyl('body', 0.46, 0.22, COL.CONCD, PBR.CONC, 0, 0.11, 0, { seg: 8 }); B.cyl('body', 0.36, 0.18, COL.STEEL, PBR.METAL, 0, 0.3, 0, { rt: 0.3, seg: 8 });
@@ -549,10 +574,12 @@ const BLD_MODELS = {
     B.cyl('body', 0.5, 1.05, 'T', PBR.PAINT, -1.38, 0.1, -0.78, { rz: Math.PI / 2, seg: 14 }); B.box('body', 0.03, 0.4, 0.8, COL.DARK, PBR.DARKM, -0.84, 0.28, -0.78);
     for (const [x, add] of [[-0.45, 1], [0.25, 0], [0.95, 0], [1.65, 1]]) {
       B.cyl('body', 0.32, 0.06, COL.CONCD, PBR.CONC, x, 0.13, -0.75, { seg: 12 }); B.cyl('body', 0.27, 0.02, COL.DARK, PBR.DARKM, x, 0.17, -0.75, { seg: 12 });
-      B.box('body', 0.04, 0.01, 0.26, add ? 0xe0b020 : COL.LIGHT, PBR.PAINT, x - 0.08, 0.185, -0.75, { bevel: 0 }); B.box('body', 0.04, 0.01, 0.26, add ? 0xe0b020 : COL.LIGHT, PBR.PAINT, x + 0.08, 0.185, -0.75, { bevel: 0 }); B.box('body', 0.16, 0.01, 0.04, add ? 0xe0b020 : COL.LIGHT, PBR.PAINT, x, 0.185, -0.75, { bevel: 0 });
-      B.torus('body', 0.3, 0.012, add ? 0xe0b020 : 'TA', PBR.GLOW2, x, 0.17, -0.75, { rx: Math.PI / 2, seg: 24 }); }
+      // Pass 2: crisp helipad H markings
+      B.box('body', 0.05, 0.012, 0.3, add ? 0xffd040 : COL.WHITE, PBR.PAINT, x - 0.1, 0.19, -0.75, { bevel: 0 }); B.box('body', 0.05, 0.012, 0.3, add ? 0xffd040 : COL.WHITE, PBR.PAINT, x + 0.1, 0.19, -0.75, { bevel: 0 }); B.box('body', 0.2, 0.012, 0.05, add ? 0xffd040 : COL.WHITE, PBR.PAINT, x, 0.19, -0.75, { bevel: 0 });
+      B.torus('body', 0.3, 0.014, add ? 0xe0b020 : 'TA', PBR.GLOW2, x, 0.17, -0.75, { rx: Math.PI / 2, seg: 24 }); }
     B.box('body', 0.34, 0.85, 0.34, COL.LIGHT, PBR.PAINT, -1.75, 0.5, -0.2); B.box('body', 0.44, 0.18, 0.44, COL.GLASS, PBR.GLASS, -1.75, 1.0, -0.2, { bevel: 0.02 }); B.cyl('body', 0.01, 0.4, COL.GUN, PBR.DARKM, -1.75, 1.3, -0.2, { seg: 4 });
-    B.piv.spin = [-1.75, 1.11, -0.2]; B.box('spin', 0.4, 0.04, 0.05, COL.LIGHT, PBR.METAL, 0, 0, 0); B.glow('spin', 0.03, 0.03, 0.03, COL.RED, 0.2, 0.02, 0);
+    // Pass 2: control-tower radar dish
+    B.piv.spin = [-1.75, 1.11, -0.2]; B.cyl('spin', 0.03, 0.22, COL.STEEL, PBR.METAL, 0, 0.05, 0); B.sph('spin', 0.28, COL.LIGHT, PBR.METAL, 0.04, 0.26, 0, { half: true, rz: -1.2, sy: 0.38 }); B.glow('spin', 0.035, 0.035, 0.035, COL.RED, 0.18, 0.28, 0);
   },
   cc(B) { BLD_MODELS.hq(B); for (const [x, z] of [[-1.2, -1.2], [1.2, -1.2]]) { B.cyl('body', 0.03, 1.4, COL.STEEL, PBR.METAL, x, 1.2, z, { seg: 6 }); B.glow('body', 0.06, 0.06, 0.06, 'TA', x, 1.92, z); } },
   extractor(B) {

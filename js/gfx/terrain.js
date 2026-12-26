@@ -71,12 +71,21 @@ function terrainMaterial() {
         vec4 w = vSplat; w.y *= 0.7 + 0.6*n2; w.x *= 0.8 + 0.4*n1; w = max(w, vec4(0.0)); w /= max(0.0001, w.x+w.y+w.z+w.w);
         w = pow(w, vec4(1.6)); w /= (w.x+w.y+w.z+w.w);
         #if TEXQ == 0
-        vec3 grass = mix(vec3(0.075,0.15,0.035), vec3(0.17,0.25,0.06), n1) * (0.8 + 0.35*n3) * (0.9 + 0.2*n4);
-        grass = mix(grass, vec3(0.24,0.22,0.09), smoothstep(0.55, 0.75, n2) * 0.45);
-        vec3 dirt = mix(vec3(0.16,0.10,0.05), vec3(0.28,0.19,0.10), n2) * (0.75 + 0.45*n3);
-        vec3 rock = mix(vec3(0.17,0.16,0.15), vec3(0.36,0.33,0.29), n2) * (0.7 + 0.5*vnoise(q*5.0 + vW.y*3.0));
-        rock *= 0.85 + 0.15*sin(vW.y*11.0 + n1*6.0);
-        vec3 sand = mix(vec3(0.38,0.31,0.19), vec3(0.50,0.42,0.27), n3);
+        // v7.11 Pass 2: multi-tone grass + stratified cliff rock (slope-aware)
+        float slope = 1.0 - clamp(vWN.y, 0.0, 1.0);
+        vec3 grass = mix(vec3(0.055,0.12,0.028), vec3(0.14,0.22,0.055), n1) * (0.75 + 0.4*n3) * (0.88 + 0.22*n4);
+        grass = mix(grass, vec3(0.20,0.24,0.07), smoothstep(0.4, 0.7, n2) * 0.35); // olive patches
+        grass = mix(grass, vec3(0.28,0.26,0.10), smoothstep(0.62, 0.82, n1) * 0.4); // dry sunlit tips
+        vec3 dirt = mix(vec3(0.14,0.09,0.045), vec3(0.26,0.17,0.09), n2) * (0.72 + 0.48*n3);
+        float band = fract(vW.y * 2.4 + n1 * 1.8 + fbm(q * 0.8) * 0.5);
+        vec3 rockDeep = mix(vec3(0.09,0.085,0.08), vec3(0.18,0.16,0.145), n2);
+        vec3 rockMid = mix(vec3(0.20,0.18,0.16), vec3(0.34,0.30,0.26), n3);
+        vec3 rockLite = mix(vec3(0.32,0.29,0.25), vec3(0.42,0.38,0.32), n4);
+        vec3 rock = mix(rockDeep, rockMid, smoothstep(0.25, 0.55, band));
+        rock = mix(rock, rockLite, smoothstep(0.65, 0.9, band) * (1.0 - slope * 0.5));
+        rock *= 0.72 + 0.35 * vnoise(q * 6.0 + vW.y * 4.0);
+        rock *= 1.0 - slope * 0.22 * (0.5 + 0.5 * sin(vW.y * 14.0 + n2 * 8.0)); // crevice darken on cliffs
+        vec3 sand = mix(vec3(0.36,0.30,0.18), vec3(0.50,0.42,0.27), n3);
         #if THEME == 1
           grass = mix(vec3(0.46,0.5,0.56), vec3(0.66,0.7,0.76), n1) * (0.85 + 0.2*n3); dirt = mix(vec3(0.30,0.30,0.32), vec3(0.45,0.46,0.5), n2); sand = vec3(0.55,0.62,0.7); rock = mix(rock, vec3(0.5,0.55,0.6), 0.35);
         #elif THEME == 2
@@ -100,18 +109,19 @@ function terrainMaterial() {
             vec2 pg = abs(fract(q * 0.5) - 0.5); float sm = fwidth(q.x) * 0.5 + 0.01, seam = 1.0 - smoothstep(0.0, sm + 0.02, 0.5 - max(pg.x, pg.y));
             diffuseColor.rgb *= 1.0 - seam * 0.45 * (1.0 - w.z); diffuseColor.rgb += vec3(0.1, 0.55, 0.65) * seam * step(0.86, hash12(floor(q * 0.5))) * (1.0 - w.z) * 0.5; }
         #endif
-        float tRock = w.z; float tGrass = w.x;`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.95, 0.72, tRock) - n4*0.08;')
+        float tRock = w.z; float tGrass = w.x;
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.62, 0.68), w.w * smoothstep(0.15, 0.55, n3) * 0.55);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.96, 0.62, tRock) - n4*0.1; roughnessFactor = mix(roughnessFactor, 0.55, w.w * 0.35);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         #if TEXQ == 0
-        { float hb = (fbm(q*2.0)*(0.03 + 0.3*tRock) + vnoise(q*9.0)*0.006) * clamp(1.0 - fwq * 4.0, 0.0, 1.0);
+        { float hb = (fbm(q*2.0)*(0.04 + 0.45*tRock) + vnoise(q*11.0)*0.01 + vnoise(vec2(vW.y*3.0, q.x)*2.0)*0.02*tRock) * clamp(1.0 - fwq * 4.0, 0.0, 1.0);
           vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition); float dhx = dFdx(hb), dhy = dFdy(hb);
           vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1);
-          vec3 grad = sign(det) * (dhx * r1 + dhy * r2); normal = normalize(abs(det) * normal - grad * 2.5); }
+          vec3 grad = sign(det) * (dhx * r1 + dhy * r2); normal = normalize(abs(det) * normal - grad * (2.8 + 2.2 * tRock)); }
         #endif` + TEX_GLSL_NORMAL);
     fowPatch(sh);
   };
-  m.defines = { THEME: { grass: 0, frost: 1, volcano: 2, desert: 3, space: 4, mech: 5, moon: 6 }[mapTh()] || 0, TEXQ: 0 }; m.customProgramCacheKey = () => 'terrain3_' + m.defines.THEME + '_' + m.defines.TEXQ;
+  m.defines = { THEME: { grass: 0, frost: 1, volcano: 2, desert: 3, space: 4, mech: 5, moon: 6 }[mapTh()] || 0, TEXQ: 0 }; m.customProgramCacheKey = () => 'terrain4_' + m.defines.THEME + '_' + m.defines.TEXQ;
   TEX.mats = [m]; TEX.ready = ''; texLoad(); // v7.6.2: swap in the texture set when it arrives
   return m;
 }
@@ -207,35 +217,38 @@ function buildWater() {
   const ht = new THREE.DataTexture(d, S, S, THREE.RGBAFormat); ht.magFilter = ht.minFilter = THREE.LinearFilter; ht.needsUpdate = true;
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: { uTime: R3.uTime, uH: { value: ht }, uSun: { value: R3.sunDir }, uSky: { value: new THREE.Color(0x9fc4e8) }, uDeep: { value: new THREE.Color(0x06263a) }, uShallow: { value: new THREE.Color(0x1d7f8a) }, uFow: FOW.uFow, uFowC: FOW.uFowC },
+    uniforms: { uTime: R3.uTime, uH: { value: ht }, uSun: { value: R3.sunDir }, uSky: { value: new THREE.Color(0xb8d4f0) }, uDeep: { value: new THREE.Color(0x021828) }, uShallow: { value: new THREE.Color(0x1a8a8e) }, uFow: FOW.uFow, uFowC: FOW.uFowC },
     vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
     fragmentShader: GLSL_NOISE + `
       uniform float uTime; uniform sampler2D uH, uFow; uniform vec3 uFowC; uniform vec3 uSun, uSky, uDeep, uShallow; varying vec3 vW;
       void main(){
         vec2 q = vW.xz; float t = mod(uTime, 628.3185); float aa = clamp(1.0 - length(fwidth(q)) * 2.5, 0.0, 1.0);
+        // Pass 2: layered Gerstner-ish normals for crisp animated ripples
         vec2 g = vec2(0.0);
-        g += vec2(cos(q.x*1.3 + t*1.1), sin(q.y*1.1 - t*0.9)) * 0.08;
-        g += vec2(cos(q.x*3.1 - q.y*2.0 + t*2.0), sin(q.y*2.7 + q.x*1.7 + t*1.7)) * 0.04 * aa;
-        g += (vec2(vnoise(q*4.0 + t*0.6), vnoise(q*4.0 - t*0.5)) - 0.5) * 0.12 * aa;
+        g += vec2(cos(q.x*1.3 + t*1.1), sin(q.y*1.1 - t*0.9)) * 0.09;
+        g += vec2(cos(q.x*3.4 - q.y*2.2 + t*2.4), sin(q.y*2.9 + q.x*1.9 + t*2.0)) * 0.055 * aa;
+        g += vec2(cos(q.x*7.1 + t*3.1), sin(q.y*6.4 - t*2.7)) * 0.025 * aa;
+        g += (vec2(vnoise(q*5.0 + t*0.7), vnoise(q*5.0 - t*0.55)) - 0.5) * 0.14 * aa;
         vec3 N = normalize(vec3(g.x, 1.0, g.y));
         vec3 V = normalize(cameraPosition - vW);
         float th = texture2D(uH, vec2(vW.x/${MW}.0, vW.z/${MH}.0)).r * 4.0 - 1.5;
         float depth = max(0.0, vW.y - th);
-        vec3 col = mix(uShallow, uDeep, smoothstep(0.0, 0.9, depth));
-        float fres = 0.04 + 0.96*pow(1.0 - max(dot(N, V), 0.0), 5.0);
+        // depth absorption: teal-navy (red dies first)
+        vec3 col = mix(uShallow, uDeep, smoothstep(0.0, 1.15, depth));
+        col.r *= mix(1.0, 0.55, smoothstep(0.15, 1.0, depth));
+        float fres = 0.05 + 0.95*pow(1.0 - max(dot(N, V), 0.0), 4.5);
         vec3 R = reflect(-V, N);
-        vec3 sky = mix(uSky*0.7, uSky*1.25, clamp(R.y, 0.0, 1.0));
-        col = mix(col, sky, fres*0.8);
-        float spec = pow(max(dot(R, uSun), 0.0), 90.0) * 1.6 * aa;
+        vec3 sky = mix(uSky*0.65, uSky*1.35, clamp(R.y, 0.0, 1.0));
+        col = mix(col, sky, fres*0.88);
+        float spec = pow(max(dot(R, uSun), 0.0), 120.0) * 2.2 * aa + pow(max(dot(R, uSun), 0.0), 28.0) * 0.35 * aa;
         float foamN = vnoise(q*6.0 + vec2(t*0.4, -t*0.3)) * mix(0.5, vnoise(q*13.0 - t*0.5), aa);
         float foam = smoothstep(0.32, 0.0, depth) * (0.55 + 0.9*foamN) + smoothstep(0.55, 0.45, abs(depth - 0.25 - 0.1*sin(t*1.5 + q.x*2.0)))*0.25*foamN;
         foam = clamp(foam, 0.0, 1.0);
-        // v7.11.0: animated shoreline ripple bands
-        float rip = 0.5 + 0.5 * sin(q.x * 3.1 + q.y * 2.4 - t * 2.4) * sin(q.x * 1.7 - q.y * 2.9 + t * 1.8);
-        foam = clamp(foam + smoothstep(0.28, 0.05, depth) * rip * 0.22 * aa, 0.0, 1.0);
-        col = mix(col + spec, vec3(0.85, 0.9, 0.92), foam);
-        float a = clamp(0.55 + depth*0.6 + fres*0.3, 0.0, 0.94); a = max(a, foam);
-        a *= smoothstep(0.0, 0.14, depth + 0.03);
+        float rip = 0.5 + 0.5 * sin(q.x * 3.1 + q.y * 2.4 - t * 2.6) * sin(q.x * 1.7 - q.y * 2.9 + t * 2.0);
+        foam = clamp(foam + smoothstep(0.28, 0.05, depth) * rip * 0.28 * aa, 0.0, 1.0);
+        col = mix(col + spec, vec3(0.88, 0.93, 0.95), foam);
+        float a = clamp(0.58 + depth*0.7 + fres*0.32, 0.0, 0.95); a = max(a, foam);
+        a *= smoothstep(0.0, 0.12, depth + 0.03);
         float fa = texture2D(uFow, vec2(vW.x / ${MW}.0, 1.0 - vW.z / ${MH}.0)).a; col = mix(col, uFowC, fa * 0.97);
         gl_FragColor = vec4(col, a);
       }`,
@@ -323,28 +336,43 @@ function buildFoliage() {
     cl.setRGB(0.8 + R() * 0.4, 0.85 + R() * 0.3, 0.7 + R() * 0.3); gm.setColorAt(k, cl); (R3.grassTile[ti] = R3.grassTile[ti] || []).push(k); k++;
   }
   gm.count = k; R3.grassMax = k; R3.grass = gm; if (mapTh() !== 'grass') { gm.material = gm.material.clone(); gm.material.color.set({ frost: 0x9aa4ad, desert: 0x8a6c3c, volcano: 0x3a2e26, space: 0x2c2440, mech: 0x4a5056, moon: 0x58585c }[mapTh()]); } R3.scene.add(gm);
-  // trees (pine) near cliffs and scattered
-  const B = new MB(0); B.cyl('t', 0.05, 0.4, 0x4a3524, PBR.RUB, 0, 0.2, 0, { seg: 6 });
-  for (let i = 0; i < 3; i++) B.cone('t', 0.36 - i * 0.09, 0.5, 0x2f5a26 + i * 0x061006, [0, 0.85, 0], 0, 0.45 + i * 0.27, 0, { seg: 8 });
+  // v7.11 Pass 2: multi-tier procedural pines (bark + layered olive/deep/sunlit foliage) — skip plastic GLB swap
+  const B = new MB(0);
+  B.cyl('t', 0.055, 0.55, 0x3a2818, PBR.RUB, 0, 0.22, 0, { seg: 7, rt: 0.04 });
+  B.cyl('t', 0.035, 0.35, 0x2e2014, PBR.RUB, 0.02, 0.55, 0.01, { seg: 6, rt: 0.022 });
+  const FOL = [0x1a3a18, 0x244820, 0x2f5a26, 0x3a6a2e, 0x4a7a38];
+  for (let i = 0; i < 5; i++) {
+    const y = 0.42 + i * 0.28, r = 0.42 - i * 0.065, h = 0.42 - i * 0.03;
+    B.cone('t', r, h, FOL[i], [0, 0.88, 0], 0, y, 0, { seg: 9 });
+    if (i < 4) B.cone('t', r * 0.72, h * 0.55, FOL[Math.min(4, i + 1)], [0, 0.9, 0], (i % 2 ? 0.04 : -0.03), y + 0.08, (i % 2 ? -0.03 : 0.04), { seg: 7 });
+  }
   const treeGeo = B.build().t; const trees = [];
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const i = y * MW + x; if (G.map[i] !== 0 || G.oreMax[i] > 0 || nearBase(x + 0.5, y + 0.5)) continue;
     const nearRock = [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [0, 2], [-2, 0], [0, -2]].some(([a, b]) => inb(x + a, y + b) && G.map[(y + b) * MW + x + a] === 1);
     if (R() < (G.void ? 0 : G.desert && !G.custom ? 0 : G.forest && G.forest[i] ? 0.6 : G.custom && (G.desert || G.theme === 'space' || G.theme === 'mech') ? 0 : nearRock ? 0.45 : 0.012)) trees.push([x + 0.2 + R() * 0.6, y + 0.2 + R() * 0.6, 0.7 + R() * 0.7]); }
-  phoneThin(trees, 0.5); // v7.9.9 phone + 224 map: half the trees (render only)
-  const tm = new THREE.InstancedMesh(treeGeo, windMat(false, 0.8), trees.length); tm.castShadow = true; tm.receiveShadow = true; tm.frustumCulled = false;
-  trees.forEach((t, j) => { e.set((R() - 0.5) * 0.1, R() * 6.28, (R() - 0.5) * 0.1); q.setFromEuler(e); m4.compose(new THREE.Vector3(t[0], heightAt(t[0], t[1]) - 0.05, t[1]), q, new THREE.Vector3(t[2], t[2] * (0.9 + R() * 0.4), t[2])); tm.setMatrixAt(j, m4);
-    cl.setRGB(0.8 + R() * 0.4, 0.8 + R() * 0.4, 0.8 + R() * 0.3); tm.setColorAt(j, cl); (R3.treeTile = R3.treeTile || {})[Math.floor(t[1]) * MW + Math.floor(t[0])] = j; });
+  phoneThin(trees, 0.5);
+  const tm = new THREE.InstancedMesh(treeGeo, windMat(false, 0.78), trees.length); tm.castShadow = true; tm.receiveShadow = true; tm.frustumCulled = false;
+  trees.forEach((t, j) => { e.set((R() - 0.5) * 0.12, R() * 6.28, (R() - 0.5) * 0.12); q.setFromEuler(e); m4.compose(new THREE.Vector3(t[0], heightAt(t[0], t[1]) - 0.04, t[1]), q, new THREE.Vector3(t[2] * (0.85 + R() * 0.25), t[2] * (0.95 + R() * 0.45), t[2] * (0.85 + R() * 0.25))); tm.setMatrixAt(j, m4);
+    cl.setRGB(0.75 + R() * 0.35, 0.85 + R() * 0.35, 0.7 + R() * 0.25); tm.setColorAt(j, cl); (R3.treeTile = R3.treeTile || {})[Math.floor(t[1]) * MW + Math.floor(t[0])] = j; });
   R3.trees = tm; R3.scene.add(tm); const PR = typeof propsReg === 'function' ? propsReg : () => {}, TH = typeof texTheme === 'function' ? texTheme() : 'grass';
-  if (trees.length && TH !== 'desert') PR({ mesh: tm, file: 'trees_' + TH });
-  // boulders on cliffs: displaced icosahedra
-  const rg = new THREE.IcosahedronGeometry(0.5, 1); { const p = rg.attributes.position; for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i); v.multiplyScalar(0.8 + 0.35 * Math.sin(v.x * 7 + v.y * 5) * Math.cos(v.z * 6)); p.setXYZ(i, v.x, v.y * 0.75, v.z); } rg.computeVertexNormals(); }
-  const RB = new MB(0); RB.add('r', rg, G.desert ? 0x9a7652 : G.void ? 0x7a7a7e : 0x77706a, [0, 0.85, 0], 0, 0, 0); const rgeo = RB.build().r; const rocks = [];
-  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const i = y * MW + x; if (G.map[i] === 1 && !(G.void && G.void[i]) && !(G.mud && G.mud[i]) && !(G.lpit && G.lpit[i]) && R() < (G.void ? 0.8 : 0.3)) rocks.push([x + R(), y + R(), G.void ? 0.45 + R() * 0.75 : 0.25 + R() * 0.55]); // v7.9.0 moon: boulder fields + crater rim stones
-    else if (G.map[i] === 0 && !G.oreMax[i] && R() < 0.02 && !nearBase(x, y)) rocks.push([x + R(), y + R(), 0.1 + R() * 0.12]); }
-  phoneThin(rocks, 0.4); // v7.9.9 phone + 224 map: 40% of the boulders (render only)
+  // weathered boulders with moss patches + contact AO
+  const rg = new THREE.IcosahedronGeometry(0.55, 2); { const p = rg.attributes.position; for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i);
+    const n = 0.75 + 0.28 * Math.sin(v.x * 9 + v.y * 6) * Math.cos(v.z * 7) + 0.12 * Math.sin(v.x * 17 + v.z * 13);
+    v.multiplyScalar(n); v.y *= 0.68 + 0.12 * Math.abs(Math.sin(v.x * 5)); p.setXYZ(i, v.x, v.y, v.z); } rg.computeVertexNormals(); }
+  const rockCol = G.desert ? 0x8a6a48 : G.void ? 0x6e6e72 : 0x5c564c;
+  const RB = new MB(0); RB.add('r', rg, rockCol, [0, 0.92, 0], 0, 0.7, 0);
+  for (let k = 0; k < 4; k++) RB.sph('r', 0.18 + k * 0.02, G.desert ? 0x6a5538 : 0x3a4a2e, [0, 0.95, 0], (k % 2 ? 0.2 : -0.18), 0.35 + k * 0.08, (k > 1 ? 0.15 : -0.2), { sx: 1.4, sy: 0.45, sz: 1.2, seg: 6 });
+  const rgeo = RB.build().r; const rocks = [];
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const i = y * MW + x; if (G.map[i] === 1 && !(G.void && G.void[i]) && !(G.mud && G.mud[i]) && !(G.lpit && G.lpit[i]) && R() < (G.void ? 0.8 : 0.3)) rocks.push([x + R(), y + R(), G.void ? 0.45 + R() * 0.75 : 0.28 + R() * 0.55]);
+    else if (G.map[i] === 0 && !G.oreMax[i] && R() < 0.02 && !nearBase(x, y)) rocks.push([x + R(), y + R(), 0.12 + R() * 0.14]); }
+  phoneThin(rocks, 0.4);
   const rm = new THREE.InstancedMesh(rgeo, pbrMaterial(), rocks.length); rm.castShadow = true; rm.receiveShadow = true; rm.frustumCulled = false;
-  rocks.forEach((r, j) => { e.set(R() * 3, R() * 6, R() * 3); q.setFromEuler(e); m4.compose(new THREE.Vector3(r[0], heightAt(r[0], r[1]) + r[2] * 0.1, r[1]), q, new THREE.Vector3(r[2], r[2], r[2])); rm.setMatrixAt(j, m4); });
-  R3.scene.add(rm); R3.rocks = rm; if (rocks.length) PR({ mesh: rm, file: 'rocks_' + TH, upright: true, sink: 0.08 });
+  rocks.forEach((r, j) => { e.set(R() * 2.5, R() * 6, R() * 2.5); q.setFromEuler(e); m4.compose(new THREE.Vector3(r[0], heightAt(r[0], r[1]) + r[2] * 0.08, r[1]), q, new THREE.Vector3(r[2], r[2] * (0.75 + R() * 0.35), r[2])); rm.setMatrixAt(j, m4); });
+  R3.scene.add(rm); R3.rocks = rm;
+  { const ac = document.createElement('canvas'); ac.width = ac.height = 64; const ax = ac.getContext('2d'), ag = ax.createRadialGradient(32, 32, 0, 32, 32, 32); ag.addColorStop(0, 'rgba(0,0,0,.55)'); ag.addColorStop(0.55, 'rgba(0,0,0,.2)'); ag.addColorStop(1, 'rgba(0,0,0,0)'); ax.fillStyle = ag; ax.fillRect(0, 0, 64, 64);
+    const aot = new THREE.CanvasTexture(ac); const ao = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: aot, transparent: true, opacity: 0.5, depthWrite: false, fog: false }), Math.max(1, rocks.length));
+    ao.frustumCulled = false; ao.renderOrder = 1; rocks.forEach((r, j) => { m4.compose(new THREE.Vector3(r[0], heightAt(r[0], r[1]) + 0.03, r[1]), new THREE.Quaternion(), new THREE.Vector3(r[2] * 2.2, 1, r[2] * 2.2)); ao.setMatrixAt(j, m4); });
+    ao.count = rocks.length; if (rocks.length) R3.scene.add(ao); R3.rockAO = ao; }
 }
 function buildLandmarks() {
   // bridges: plank decks + rails over river causeways

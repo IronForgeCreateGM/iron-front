@@ -116,8 +116,11 @@ function explosion3(x, y, z, size) {
     FX.ember.spawn(x + rnd(size * 0.4), y + rnd(size * 0.4), z + 0.2, Math.cos(a) * sp, Math.sin(a) * sp, 1.2 + Math.random() * size, 0.5 + Math.random() * 0.6, size * 0.15, size * 0.05, 1, 0.45, 0.12, 0.9, -0.4); }
   sparks(x, y, z + 0.2, 7 + size * 11, 4.5 * size + 1);
   if (size >= 0.8) debris(x, y, z + 0.3, Math.round(size * 6), 0x3a3634, size > 1.2);
-  scorch3(x, y, size * 1.6); if (size > 0.6) ring(x, y, size * 2.4);
+  scorch3(x, y, size * 1.85); if (size > 0.6) ring(x, y, size * 2.6);
   if (typeof cinBlast === 'function') cinBlast(x, y, z + 0.2, size);
+  // Pass 2: persistent combat storytelling — blast bowls + oil slicks (capped pools)
+  if (typeof cinCombatCrater === 'function' && size > 0.55) cinCombatCrater(x, y, size * 1.35);
+  if (typeof cinOilSpawn === 'function' && size > 0.7 && Math.random() < 0.55) cinOilSpawn(x + rnd(0.4), y + rnd(0.4), size * 0.9);
   { const ti = Math.max(0, Math.min(MH - 1, Math.floor(y))) * MW + Math.max(0, Math.min(MW - 1, Math.floor(x))); if (G.map && G.map[ti] === 2) splash(x, y, heightAt(x, y) + 0.05, 8 + size * 10, 2.2 * size); }
 }
 function vring(x, y, z, ang, s) { const r = FX.vrings.find(r => r.t <= 0) || FX.vrings[0]; r.t = 0.4; r.s = s; r.m.visible = true; r.m.position.set(x + Math.cos(ang) * 0.5, z, y + Math.sin(ang) * 0.5); r.m.rotation.set(0, Math.PI / 2 - ang, 0); }

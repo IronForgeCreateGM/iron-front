@@ -11,7 +11,8 @@ function postInit(renderer) {
   P.type = P.half ? THREE.HalfFloatType : THREE.UnsignedByteType; P.isGL2 = isGL2;
   const mk = (frag, uni) => new THREE.ShaderMaterial({ vertexShader: FS_VERT, fragmentShader: frag, uniforms: uni, depthTest: false, depthWrite: false });
   // brighter-pass threshold lowered slightly so muzzle/tracers/power cores bloom punchily without washing tanks
-  P.bright = mk(`uniform sampler2D tD; uniform float uT; varying vec2 vUv; void main(){ vec3 c = min(texture2D(tD, vUv).rgb, vec3(4.0)); float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(uT, uT + 0.55, l), 1.0); }`, { tD: { value: null }, uT: { value: 1.85 } });
+  // Pass 2: lower bloom threshold so tracers/explosions/ore/glow accents punch against deep shadows
+  P.bright = mk(`uniform sampler2D tD; uniform float uT; varying vec2 vUv; void main(){ vec3 c = min(texture2D(tD, vUv).rgb, vec3(4.0)); float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(uT, uT + 0.45, l), 1.0); }`, { tD: { value: null }, uT: { value: 1.35 } });
   P.blur = mk(`uniform sampler2D tD; uniform vec2 uDir; varying vec2 vUv; void main(){ vec3 c = texture2D(tD, vUv).rgb * 0.227027;
     c += texture2D(tD, vUv + uDir * 1.3846).rgb * 0.3162162; c += texture2D(tD, vUv - uDir * 1.3846).rgb * 0.3162162;
     c += texture2D(tD, vUv + uDir * 3.2308).rgb * 0.0702703; c += texture2D(tD, vUv - uDir * 3.2308).rgb * 0.0702703; gl_FragColor = vec4(c, 1.0); }`, { tD: { value: null }, uDir: { value: new THREE.Vector2() } });
@@ -49,8 +50,8 @@ function postInit(renderer) {
       c = clamp((c - 0.5) * uCon + 0.5 + uBri, 0.0, 1.0);
       vec2 d2 = vUv - 0.5; c *= 1.0 - uVig * smoothstep(0.32, 0.88, length(d2 * vec2(1.25, 1.0)));
       gl_FragColor = vec4(c, 1.0); }`,
-    { tD: { value: null }, tB1: { value: null }, tB2: { value: null }, tB3: { value: null }, uBloom: { value: 0.38 }, uSharp: { value: 0 }, uPx: { value: new THREE.Vector2(1 / 1280, 1 / 720) }, uExpo: { value: 0.82 }, uVig: { value: 0.36 }, uSat: { value: 1.2 }, uCon: { value: 1.18 }, uBri: { value: 0 }, uHasBloom: { value: 1 },
-      uLift: { value: new THREE.Vector3(0.004, 0.008, 0.022) }, uGain: { value: new THREE.Vector3(1.05, 1.01, 0.96) },
+    { tD: { value: null }, tB1: { value: null }, tB2: { value: null }, tB3: { value: null }, uBloom: { value: 0.48 }, uSharp: { value: 0 }, uPx: { value: new THREE.Vector2(1 / 1280, 1 / 720) }, uExpo: { value: 0.88 }, uVig: { value: 0.42 }, uSat: { value: 1.22 }, uCon: { value: 1.24 }, uBri: { value: -0.015 }, uHasBloom: { value: 1 },
+      uLift: { value: new THREE.Vector3(0.01, 0.014, 0.038) }, uGain: { value: new THREE.Vector3(1.12, 1.02, 0.9) },
       uMBlur: { value: 0 }, uCamVel: { value: new THREE.Vector2() }, uShock: { value: 0 }, uShockUV: { value: new THREE.Vector2(0.5, 0.5) } });
   P.fxaa = mk(`uniform sampler2D tD; uniform vec2 uRes; varying vec2 vUv;
     void main(){ vec2 px = 1.0 / uRes;
