@@ -62,14 +62,13 @@ async function snap(pg, name, fn) {
     files.push(await snap(pg, 'desktop-close', () => {
       const u = G.ents.find(e => e.team === ME && e.t === 'heavy'); if (!u) return;
       jumpTo(u.x, u.y, true); R3.cam.td = R3.cam.d = 11; R3.cam.x = R3.cam.tx = u.x; R3.cam.y = R3.cam.ty = u.y;
-      // bake a few damage puffs + tread scars without hammering SwiftShader
-      for (let f = 0; f < 6; f++) {
+      for (let f = 0; f < 4; f++) {
         puff(u.x + rnd(0.3), u.y + rnd(0.3), heightAt(u.x, u.y) + 0.45, 0.25, 1.6, 0.1, 0.85, 0.95);
-        if (f % 2 === 0) sparks(u.x, u.y, heightAt(u.x, u.y) + 0.4, 5, 2.8);
         if (typeof cinTrackSpawn === 'function') cinTrackSpawn(u.x - f * 0.18, u.y - f * 0.05, 0.3);
       }
+      sparks(u.x, u.y, heightAt(u.x, u.y) + 0.4, 6, 2.8);
       if (typeof cinOilSpawn === 'function') cinOilSpawn(u.x - 0.4, u.y + 0.2, 0.8);
-      for (let f = 0; f < 3; f++) { updFx(0.05); if (typeof cinFrame === 'function') cinFrame(0.05); r3Render(0.05); }
+      updFx(0.04); if (typeof cinFrame === 'function') cinFrame(0.04);
     }));
     // force some combat FX
     files.push(await snap(pg, 'desktop-combat', () => {
@@ -78,16 +77,16 @@ async function snap(pg, name, fn) {
       if (!a) return;
       const cx = a.x + 1.5, cy = a.y + 0.8;
       jumpTo(cx, cy, true); R3.cam.x = R3.cam.tx = cx; R3.cam.y = R3.cam.ty = cy; R3.cam.td = R3.cam.d = 15;
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 5; i++) {
         const x = a.x + 0.6 + i * 0.4, y = a.y + 0.3 + (i % 3) * 0.25, z = heightAt(x, y) + 0.4;
         explosion3(x, y, z, 1.15 + Math.random() * 0.45); flash(x, y, z + 0.15, 1.5, 1, 0.78, 0.4);
-        sparks(x, y, z, 10, 5); ring(x, y, 1.6 + Math.random() * 0.6);
+        sparks(x, y, z, 8, 4.5); ring(x, y, 1.6);
         if (typeof cinBlast === 'function') cinBlast(x, y, z, 1.5);
         if (typeof cinCombatCrater === 'function') cinCombatCrater(x, y, 1.2);
         if (typeof cinOilSpawn === 'function') cinOilSpawn(x + rnd(0.5), y + rnd(0.5), 1.0);
       }
-      for (const e of G.ents) if (e.t === 'gunship' && e.hp > 0) { e.hp = e.mhp * 0.3; const rs = R3.rs.get(e.id); if (rs) for (let k = 0; k < 4; k++) puff(rs.x + rnd(0.2), rs.y + rnd(0.2), rs.z + 0.2, 0.25, 1.4, 0.08, 0.85, 0.7); }
-      for (let f = 0; f < 4; f++) { R3.cam.tx += 0.2; R3.uTime.value += 0.05; updFx(0.05); if (typeof cinFrame === 'function') cinFrame(0.05); r3Render(0.05); }
+      for (const e of G.ents) if (e.t === 'gunship' && e.hp > 0) { e.hp = e.mhp * 0.3; const rs = R3.rs.get(e.id); if (rs) puff(rs.x, rs.y, rs.z + 0.2, 0.28, 1.4, 0.08, 0.85, 0.7); }
+      updFx(0.04); if (typeof cinFrame === 'function') cinFrame(0.04);
     }));
     // water focus
     files.push(await snap(pg, 'desktop-water', () => {
