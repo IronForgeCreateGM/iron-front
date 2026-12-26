@@ -197,7 +197,7 @@ function buildTerrain3() {
   const sk = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: { space: 0x0c0b16, mech: 0x26292d }[G.theme] || (G.desert ? 0x4a3a28 : 0x1c2416), roughness: 1 }));
   sk.position.set(MW / 2, -0.6, MH / 2); R3.scene.add(sk);
   const edge = new THREE.Mesh(new THREE.BoxGeometry(MW + 0.6, 0.6, MH + 0.6), new THREE.MeshStandardMaterial({ color: 0x2a2a28, roughness: 0.9 })); edge.position.set(MW / 2, -0.62, MH / 2); R3.scene.add(edge); }
-  if (typeof propsReset === 'function') propsReset(); buildFogOverlay(); if (!G.void) buildWater(); buildOre(); buildFoliage(); buildVents(); buildLandmarks(); buildSurfaces(); if (G.desert) buildDesert(); if (G.theme === 'space' || G.theme === 'mech' || G.theme === 'moon') buildThemeSky(); if (typeof propsBuildScatter === 'function') propsBuildScatter();
+  if (typeof propsReset === 'function') propsReset(); buildFogOverlay(); if (!G.void) buildWater(); buildOre(); buildFoliage(); buildVents(); buildLandmarks(); buildSurfaces(); if (G.desert) buildDesert(); if (G.theme === 'space' || G.theme === 'mech' || G.theme === 'moon') buildThemeSky(); if (G.lamps && G.lamps.length) buildStreetLamps(); if (typeof propsBuildScatter === 'function') propsBuildScatter();
 }
 function buildWater() {
   // height texture for shoreline foam (bytes)
@@ -325,7 +325,7 @@ function buildFoliage() {
   const treeGeo = B.build().t; const trees = [];
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const i = y * MW + x; if (G.map[i] !== 0 || G.oreMax[i] > 0 || nearBase(x + 0.5, y + 0.5)) continue;
     const nearRock = [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [0, 2], [-2, 0], [0, -2]].some(([a, b]) => inb(x + a, y + b) && G.map[(y + b) * MW + x + a] === 1);
-    if (R() < (G.void ? 0 : G.desert && !G.custom ? 0 : G.forest && G.forest[i] ? 0.6 : G.custom && (G.desert || G.theme === 'space' || G.theme === 'mech') ? 0 : nearRock ? 0.45 : 0.012)) trees.push([x + 0.2 + R() * 0.6, y + 0.2 + R() * 0.6, 0.7 + R() * 0.7]); }
+    if (R() < (G.void ? 0 : G.desert && !G.custom ? 0 : G.forest && G.forest[i] ? 0.6 : (G.theme === 'space' || G.theme === 'mech') ? 0 : nearRock ? 0.45 : 0.012)) trees.push([x + 0.2 + R() * 0.6, y + 0.2 + R() * 0.6, 0.7 + R() * 0.7]); }
   phoneThin(trees, 0.5); // v7.9.9 phone + 224 map: half the trees (render only)
   const tm = new THREE.InstancedMesh(treeGeo, windMat(false, 0.8), trees.length); tm.castShadow = true; tm.receiveShadow = true; tm.frustumCulled = false;
   trees.forEach((t, j) => { e.set((R() - 0.5) * 0.1, R() * 6.28, (R() - 0.5) * 0.1); q.setFromEuler(e); m4.compose(new THREE.Vector3(t[0], heightAt(t[0], t[1]) - 0.05, t[1]), q, new THREE.Vector3(t[2], t[2] * (0.9 + R() * 0.4), t[2])); tm.setMatrixAt(j, m4);
@@ -492,10 +492,24 @@ function buildSpace() {
   L.load('models/space/stars.webp', t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; u.uStars.value = t; ok(); });
 }
 function buildThemeSky() { // v7.7 custom-map themes: space (dark violet haze) and mech (cool steel haze); render-only
-  const S = R3.scene, sp = G.theme === 'space', fc = sp ? 0x141228 : 0x7d868e;
+  const S = R3.scene, sp = G.theme === 'space', fc = sp ? 0x141228 : (G.nightMap ? 0x1a2230 : 0x7d868e);
   if (G.theme === 'moon') { if (S.fog) { S.fog.color.set(0x070912); if (S.fog.density != null) S.fog.density *= 0.55; } if (S.background && S.background.isColor) S.background.set(0x020308); // v7.9.0: hard lunar sun, cool dim fill
-    if (R3.hemi) { R3.hemi.color.set(0xaab4d8); R3.hemi.groundColor.set(0x14141c); } if (R3.sun) R3.sun.color.lerp(new THREE.Color(0xf4f6ff), 0.6); return; } if (S.fog) { S.fog.color.set(fc); if (S.fog.density != null) S.fog.density *= sp ? 0.8 : 1; } if (S.background && S.background.isColor) S.background.set(fc);
-  if (R3.hemi) { R3.hemi.color.set(sp ? 0xb8b0ff : 0xdde8f0); R3.hemi.groundColor.set(sp ? 0x201a40 : 0x3a4048); } if (R3.sun) R3.sun.color.lerp(new THREE.Color(sp ? 0xc8c0ff : 0xe8f0ff), 0.4); }
+    if (R3.hemi) { R3.hemi.color.set(0xaab4d8); R3.hemi.groundColor.set(0x14141c); } if (R3.sun) R3.sun.color.lerp(new THREE.Color(0xf4f6ff), 0.6); return; } if (S.fog) { S.fog.color.set(fc); if (S.fog.density != null) S.fog.density *= sp ? 0.8 : (G.nightMap ? 1.15 : 1); } if (S.background && S.background.isColor) S.background.set(fc);
+  if (R3.hemi) { R3.hemi.color.set(sp ? 0xb8b0ff : G.nightMap ? 0x8aa0c0 : 0xdde8f0); R3.hemi.groundColor.set(sp ? 0x201a40 : G.nightMap ? 0x1a1e28 : 0x3a4048); } if (R3.sun) R3.sun.color.lerp(new THREE.Color(sp ? 0xc8c0ff : G.nightMap ? 0xffb070 : 0xe8f0ff), G.nightMap ? 0.55 : 0.4); }
+// Showcase streetlamps (Blackout Foundry): thin poles + warm emissive bulbs. Render-only; G.lamps is position data from the map gen.
+function buildStreetLamps() {
+  const L = G.lamps; if (!L || !L.length) return;
+  const pole = new THREE.CylinderGeometry(0.04, 0.06, 1.6, 6), bulb = new THREE.SphereGeometry(0.14, 8, 6);
+  const pm = new THREE.MeshLambertMaterial({ color: 0x3a3e44 }), bm = new THREE.MeshStandardMaterial({ color: 0xffd090, emissive: 0xffb050, emissiveIntensity: G.nightMap ? 1.4 : 0.55, roughness: 0.45 });
+  const grp = new THREE.Group(); grp.name = 'streetLamps';
+  for (const [x, y] of L) {
+    if (!inb(Math.floor(x), Math.floor(y)) || G.map[idx(Math.floor(x), Math.floor(y))] !== 0) continue;
+    const h = (typeof heightAt === 'function' ? heightAt(x, y) : 0);
+    const p = new THREE.Mesh(pole, pm); p.position.set(x, h + 0.8, y); p.castShadow = true; grp.add(p);
+    const b = new THREE.Mesh(bulb, bm); b.position.set(x, h + 1.65, y); grp.add(b);
+  }
+  R3.scene.add(grp); R3.lamps = grp;
+}
 function buildDesert() {
   const R = mkRng((G.opts.seed | 0) + 606), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), cl = new THREE.Color();
   R3.propTile = {}; const tag = (x, y, mesh, k) => { const i = Math.floor(y) * MW + Math.floor(x); (R3.propTile[i] = R3.propTile[i] || []).push([mesh, k]); };

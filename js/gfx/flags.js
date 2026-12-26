@@ -10,23 +10,35 @@ function flagStar(c, x, y, r, rot) { // 5-point star centred at x,y
   c.beginPath(); for (let i = 0; i < 10; i++) { const a = (rot || 0) - Math.PI / 2 + i * Math.PI / 5, rr = i & 1 ? r * 0.4 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill(); }
 function flagH(c, w, h, cols) { const n = cols.length; cols.forEach((k, i) => { c.fillStyle = k; c.fillRect(0, Math.floor(i * h / n), w, Math.ceil(h / n) + 1); }); }
 function flagV(c, w, h, cols) { const n = cols.length; cols.forEach((k, i) => { c.fillStyle = k; c.fillRect(Math.floor(i * w / n), 0, Math.ceil(w / n) + 1, h); }); }
-// Simplified, instantly recognisable versions of the 8 country flags (proportions are fitted to one shared cloth size).
+// Sharpened, instantly recognisable country flags (fitted to one cloth size). Emblems stay crisp at HQ mast scale.
 const FLAG_PAINT = {
   usa(c, w, h) { for (let i = 0; i < 13; i++) { c.fillStyle = i & 1 ? '#ffffff' : '#b22234'; c.fillRect(0, Math.floor(i * h / 13), w, Math.ceil(h / 13) + 1); }
     const cw = w * 0.42, ch = h * 7 / 13; c.fillStyle = '#3c3b6e'; c.fillRect(0, 0, cw, ch); c.fillStyle = '#ffffff';
-    for (let r = 0; r < 5; r++) for (let k = 0; k < 6; k++) { const x = cw * (k + 0.5 + (r & 1 ? 0.5 : 0)) / 6.5, y = ch * (r + 0.6) / 5.2; if (x < cw - 2) flagStar(c, x, y, ch * 0.075); } },
+    for (let r = 0; r < 5; r++) for (let k = 0; k < 6; k++) { const x = cw * (k + 0.5 + (r & 1 ? 0.5 : 0)) / 6.5, y = ch * (r + 0.6) / 5.2; if (x < cw - 2) flagStar(c, x, y, ch * 0.085); } },
   rus(c, w, h) { flagH(c, w, h, ['#ffffff', '#0039a6', '#d52b1e']); },
-  fra(c, w, h) { flagV(c, w, h, ['#0055a4', '#ffffff', '#ef4135']); },
+  fra(c, w, h) { // France: bold tricolour + subtle gold tip of the spear emblem (reads at RTS zoom without muddying blue/white/red)
+    flagV(c, w, h, ['#002395', '#ffffff', '#ed2939']);
+    c.fillStyle = 'rgba(200, 160, 40, 0.92)'; const cx = w * 0.5, cy = h * 0.52, r = h * 0.09;
+    c.beginPath(); c.moveTo(cx, cy - r * 1.35); c.lineTo(cx + r * 0.55, cy + r * 0.85); c.lineTo(cx - r * 0.55, cy + r * 0.85); c.closePath(); c.fill();
+    c.beginPath(); c.arc(cx, cy + r * 0.15, r * 0.38, 0, Math.PI * 2); c.fill(); },
   ger(c, w, h) { flagH(c, w, h, ['#000000', '#dd0000', '#ffce00']); },
   bra(c, w, h) { c.fillStyle = '#009c3b'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffdf00'; c.beginPath(); c.moveTo(w * 0.08, h / 2); c.lineTo(w / 2, h * 0.1); c.lineTo(w * 0.92, h / 2); c.lineTo(w / 2, h * 0.9); c.closePath(); c.fill();
-    c.fillStyle = '#002776'; c.beginPath(); c.arc(w / 2, h / 2, h * 0.24, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = '#ffffff'; c.lineWidth = h * 0.045; c.beginPath(); c.arc(w / 2 + h * 0.05, h * 0.95, h * 0.5, Math.PI * 1.23, Math.PI * 1.72); c.stroke(); },
-  irn(c, w, h) { flagH(c, w, h, ['#239f40', '#ffffff', '#da0000']); c.fillStyle = '#da0000'; const x = w / 2, y = h / 2, r = h * 0.12; // emblem (simplified tulip)
-    c.beginPath(); c.arc(x - r * 0.45, y, r * 0.55, 0, Math.PI * 2); c.arc(x + r * 0.45, y, r * 0.55, 0, Math.PI * 2); c.fill(); c.fillRect(x - r * 0.12, y - r, r * 0.24, r * 2);
-    c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x - r * 0.45, y, r * 0.25, 0, Math.PI * 2); c.arc(x + r * 0.45, y, r * 0.25, 0, Math.PI * 2); c.fill(); },
-  chn(c, w, h) { c.fillStyle = '#de2910'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffde00'; const u = h / 20; flagStar(c, 5 * u, 5 * u, 3.6 * u);
-    for (const [x, y] of [[10, 2], [12, 4], [12, 7], [10, 9]]) flagStar(c, x * u, y * u, 1.2 * u, Math.atan2(5 - y, 5 - x) + Math.PI / 2); },
-  jpn(c, w, h) { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); c.fillStyle = '#bc002d'; c.beginPath(); c.arc(w / 2, h / 2, h * 0.3, 0, Math.PI * 2); c.fill(); },
+    c.fillStyle = '#002776'; c.beginPath(); c.arc(w / 2, h / 2, h * 0.26, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#ffffff'; c.lineWidth = h * 0.05; c.beginPath(); c.arc(w / 2 + h * 0.05, h * 0.95, h * 0.5, Math.PI * 1.23, Math.PI * 1.72); c.stroke();
+    c.fillStyle = '#ffffff'; for (let i = 0; i < 5; i++) { const a = -0.4 + i * 0.2; flagStar(c, w / 2 + Math.cos(a) * h * 0.08, h / 2 + Math.sin(a) * h * 0.05 - h * 0.02, h * 0.035); } },
+  irn(c, w, h) { flagH(c, w, h, ['#239f40', '#ffffff', '#da0000']); c.fillStyle = '#da0000'; const x = w / 2, y = h / 2, r = h * 0.14;
+    c.beginPath(); c.arc(x - r * 0.45, y, r * 0.55, 0, Math.PI * 2); c.arc(x + r * 0.45, y, r * 0.55, 0, Math.PI * 2); c.fill(); c.fillRect(x - r * 0.14, y - r * 1.05, r * 0.28, r * 2.1);
+    c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x - r * 0.45, y, r * 0.28, 0, Math.PI * 2); c.arc(x + r * 0.45, y, r * 0.28, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#da0000'; c.fillRect(x - r * 0.9, y + r * 0.85, r * 1.8, r * 0.12); },
+  chn(c, w, h) { c.fillStyle = '#de2910'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffde00'; const u = h / 20; flagStar(c, 5 * u, 5 * u, 3.8 * u);
+    for (const [x, y] of [[10, 2], [12, 4], [12, 7], [10, 9]]) flagStar(c, x * u, y * u, 1.35 * u, Math.atan2(5 - y, 5 - x) + Math.PI / 2); },
+  jpn(c, w, h) { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); c.fillStyle = '#bc002d'; c.beginPath(); c.arc(w / 2, h / 2, h * 0.32, 0, Math.PI * 2); c.fill(); },
+};
+// National stripe / emblem colours for procedural hull markings (Grand Cannon, tanks). Team paint still wins for blue-vs-red readability.
+const FAC_TRI = {
+  fra: [0x002395, 0xe8e8e0, 0xed2939], usa: [0x3c3b6e, 0xe8e8e0, 0xb22234], rus: [0xe8e8e0, 0x0039a6, 0xd52b1e],
+  ger: [0x1a1a1a, 0xdd0000, 0xffce00], bra: [0x009c3b, 0xffdf00, 0x002776], irn: [0x239f40, 0xe8e8e0, 0xda0000],
+  chn: [0xde2910, 0xffde00, 0xde2910], jpn: [0xe8e8e0, 0xbc002d, 0xe8e8e0],
 };
 function flagTrimCss(team) { return (typeof MMCOL !== 'undefined' && MMCOL[team]) || '#dddddd'; }
 function flagPaintCanvas(c, fac, team, W, H) { // full cloth: player-colour frame (thin trim) + the country flag inside

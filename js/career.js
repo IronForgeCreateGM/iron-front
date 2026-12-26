@@ -6,7 +6,7 @@ const CAREER = (() => {
   const num = (v, d) => typeof v === 'number' && isFinite(v) && v >= 0 ? v : d || 0;
   const RANKS = ['Recruit', 'Private', 'Corporal', 'Sergeant', 'Lieutenant', 'Captain', 'Major', 'Colonel', 'Brigadier', 'General', 'Iron Marshal'], NEED = [0, 150, 400, 800, 1400, 2200, 3300, 4800, 6800, 9500, 13000];
   const DF = { easy: ['Easy', 0.6], normal: ['Medium', 1], hard: ['Hard', 1.7], chief: ['Hard', 1.7], si: ['Hard', 1.7], si2: ['Hard', 1.7] }, LV = ['easy', 'normal', 'si'];
-  const MAPS = ['classic', 'frost', 'volcano', 'razorwheel'], MN = { classic: 'Iron Crossroads', frost: 'Frostline Pass', volcano: 'Volcano Crown', razorwheel: 'Razorwheel' };
+  const MAPS = ['classic', 'frost', 'volcano', 'razorwheel', 'portbastion', 'ironridge', 'blackout'], MN = { classic: 'Iron Crossroads', frost: 'Frostline Pass', volcano: 'Volcano Crown', razorwheel: 'Razorwheel', portbastion: 'Port Bastion', ironridge: 'Iron Ridge', blackout: 'Blackout Foundry' };
   function data() { const d = get(localStorage, K) || {}; return { v: 1, xp: num(d.xp), games: num(d.games), wins: num(d.wins), streak: num(d.streak), best: num(d.best), fac: d.fac && typeof d.fac === 'object' ? d.fac : {}, medals: d.medals && typeof d.medals === 'object' ? d.medals : {}, lv: Math.min(2, num(d.lv)), daily: typeof d.daily === 'string' ? d.daily : '', dstreak: num(d.dstreak) }; }
   const rankOf = xp => { let i = 0; while (i < NEED.length - 1 && xp >= NEED[i + 1]) i++; return i; };
   const okMap = m => typeof unlockMapOk !== 'function' || unlockMapOk(m), okFac = f => typeof unlockFacOk !== 'function' || unlockFacOk(f, true);

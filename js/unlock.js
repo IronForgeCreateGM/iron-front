@@ -176,7 +176,7 @@ function unlockOffer(fac, map) {
   let msg = `<b>${map ? mapN : name}</b> is part of Full Unlock (${UNLOCK_PRICE} one-time, no subscription).`;
   if (map) {
     msg += `<br><br>Free maps: Iron Crossroads and Frostline Pass (1v1 / 2v2 / classic).`;
-    msg += `<br>Full Unlock also adds: Volcano Crown, Volcano Crown XL, Razorwheel, Hindu Kush Hellgate, Endless and the featured maps — plus ${lockedList}.`;
+    msg += `<br>Full Unlock also adds: Volcano Crown, Volcano Crown XL, Razorwheel, Port Bastion, Iron Ridge, Blackout Foundry, Hindu Kush Hellgate, Endless and the featured maps — plus ${lockedList}.`;
   } else {
     msg += `<br><br>Free countries: ${freeList}.`;
     msg += `<br>Full Unlock also adds: ${lockedList}, and every map.`;
