@@ -1,8 +1,8 @@
 # Iron Front — App Store listing draft (for Nicholas to review)
 
-Drafted v7.9.10 (Nov 16, 2026). Nothing here is submitted. Paste into App Store Connect once the MBEP Productions LLC
-developer account is open. Character limits are checked by `node test/appstore-meta-test.js` (the text between the
-`<!--field:...-->` markers is what gets counted).
+Drafted v7.9.10 (Nov 16, 2026); refreshed for v7.10.0 launch kit (Dec 26, 2026). Nothing here is submitted. Paste into
+App Store Connect once the MBEP Productions LLC developer account is open (also see `app-store/METADATA.md`). Character
+limits are checked by `node test/appstore-meta-test.js` (the text between the `<!--field:...-->` markers is what gets counted).
 
 ## Identity
 - **Seller / developer name:** MBEP Productions LLC (shown under the app name; needs the Organization developer account + D-U-N-S).
@@ -19,10 +19,10 @@ developer account is open. Character limits are checked by `node test/appstore-m
 **Subtitle (30):** <!--field:subtitle:30-->Build, battle, command armies<!--/field-->
 
 **Promotional text (170, can change any time without review):**
-<!--field:promo:170-->Huge 8-player free-for-all maps, smarter Hard AI and online play with friends. Build your base, mine ore and gas, and crush the enemy command yard.<!--/field-->
+<!--field:promo:170-->Commander Powers, veteran tanks and huge 8-player maps. Build, expand and crush the enemy yard — offline or online with friends.<!--/field-->
 
 **Keywords (100, comma-separated, no spaces needed, don't repeat words from the name):**
-<!--field:keywords:100-->rts,base,building,tank,army,war,tactics,command,conquer,skirmish,multiplayer,offline,military,ffa<!--/field-->
+<!--field:keywords:100-->rts,base,building,tank,army,war,tactics,powers,skirmish,multiplayer,offline,military,ffa,veteran<!--/field-->
 
 **Description (4000):**
 <!--field:description:4000-->
@@ -30,14 +30,18 @@ Iron Front is a fast, classic real-time strategy game built for touch screens an
 
 Pick a country, build your base, mine ore and gas, and train an army of infantry, tanks, aircraft and artillery. Scout the map, expand to new resources, and break through the enemy's defences before they break through yours.
 
+COMMANDER POWERS
+Earn ★ Command Points by destroying enemies and holding oil derricks. Spend them on Recon Sweep, Field Repair, Artillery Barrage and one power unique to your country — Precision Airstrike, Rocket Storm, Bastion Protocol, Blitzkrieg, Marine Drop, Drone Swarm, Dragon Fire or Thunder Pulse. Strikes need sight of the target and show a danger ring so armies can move out.
+
 EIGHT COUNTRIES, EACH WITH ITS OWN STYLE
-USA, Russia, Germany, France, Brazil, Iran, China and Japan each have their own units and strengths — from France's Grand Cannon fortresses to Iran's drone swarms and Japan's Raijin mechs.
+USA, Russia, Germany, France, Brazil, Iran, China and Japan each have their own units and strengths — from France's Grand Cannon fortresses to Iran's drone swarms and Japan's Raijin mechs. Units earn veterancy in combat (Veteran, Elite, Ace).
 
 BIG BATTLES, YOUR WAY
 • Skirmish against Easy, Medium or Hard AI — no internet needed.
 • Team games (2v2, 3v3, 4v4) or chaotic 8-player free-for-alls.
 • Huge 8-player maps: Shattered Moon, Delta of Kings, Frozen Labyrinth, Rift Canyon and more.
 • Endless mode: hold the line against wave after wave.
+• Quick Battle and a Daily Operation on the home screen.
 • Watch the bots fight it out and learn their tactics.
 • Save and watch replays of your games.
 
@@ -53,7 +57,7 @@ Iron Front needs no login and shows no ads. It collects no personal data.
 Free to play with USA, Russia, Germany and France on Iron Crossroads and Frostline Pass. A one-time Full Unlock adds every country and every map — no subscription.
 <!--/field-->
 
-**What's New (first version):** <!--field:whatsnew:4000-->First App Store release of Iron Front.<!--/field-->
+**What's New (first version):** <!--field:whatsnew:4000-->First App Store release of Iron Front — Commander Powers, veteran units, eight countries and huge free-for-all maps.<!--/field-->
 
 ## URLs
 - **Support URL (required):** https://ironforgecreategm.github.io/iron-front/support.html
@@ -179,38 +183,60 @@ Display → Reduce motion on the Mac) and check the title screen stands still an
 > which restores the match where it stopped and waits on the pause screen.
 
 ## Screenshots
-<!-- v7.9.15 -->
-Ready-to-upload set (v7.9.15, Nov 20 2026), 5 per device slot in **upload order**. All are RGB JPEGs (no alpha) at sizes App Store
-Connect accepts (checked against Apple's "Screenshot specifications" page on Nov 20 2026). Seller shown nowhere in the images;
-the listing seller will be MBEP Productions LLC. Regenerate with `node test/appstore-shots.js /workspace/appstore-shots --pack`
-(4 slots × 5 scenes, ~10 min); `node test/appstore-shots-meta-test.js` checks sizes, RGB, count (1–10) and that this list is complete.
-Apple only *requires* the iPhone 6.3" (medium Dynamic Island) and iPad 13" slots (+ Mac for the Mac app); it scales those down for smaller
-devices. Retake on the simulators only if App Review asks for real-device captures.
+<!-- v7.10.0 -->
+Ready-to-upload set (v7.10.0), 5 per device slot in **upload order**. All are RGB JPEGs (no alpha) at sizes App Store
+Connect accepts. Seller shown nowhere in the images; the listing seller will be MBEP Productions LLC. Regenerate with
+`node test/appstore-shots.js --pack` (raw PNGs → `app-store/screenshots/`, JPEGs → `appstore/screenshots/`);
+`node test/appstore-shots-meta-test.js` checks sizes, RGB, count (1–10) and that this list is complete.
+Apple only *requires* the iPhone 6.3" (medium Dynamic Island) and iPad 13" slots (+ Mac for the Mac app); 6.9", 6.7" and
+12.9" are provided so the large-phone / Pro Max / classic iPad Pro slots are filled too. Retake on the simulators only if
+App Review asks for real-device captures.
 
-**iPhone 6.9" display (Dynamic Island, large: 16/17/18 Pro Max)** — 2868 × 1320 landscape — optional; Apple uses it for the big phones
-- `appstore/screenshots/iphone69/01-moon.jpg` — Shattered Moon: 8 players fight around the central crater monument (224×224 map).
-- `appstore/screenshots/iphone69/02-battle.jpg` — Volcano XL battle: USA vs Brazil at 9:00, lava, walls, the whole front on screen.
-- `appstore/screenshots/iphone69/03-base.jpg` — A full China base on Iron Crossroads: refinery, harvesters, infantry, walls, defences.
-- `appstore/screenshots/iphone69/04-frost.jpg` — Frozen Labyrinth: 8 players meet at the shared core in the ice maze.
-- `appstore/screenshots/iphone69/05-title.jpg` — Title screen: IRON FRONT, the 8 playable countries, Tap to deploy.
+**Scenes (same order on every device)**
+1. `01-battle` — Volcano XL: USA (blue) vs Russia (red) armored combat.
+2. `02-powers` — Commander Powers: Precision Airstrike danger ring + ★ command bar.
+3. `03-base` — China base on Iron Crossroads: refinery, walls, Research Lab / tech tree.
+4. `04-moon` — Shattered Moon 8-player free-for-all around the crater monument.
+5. `05-title` — Title screen: IRON FRONT, the 8 playable countries, Tap to deploy.
+
+**iPhone 6.9" display (Dynamic Island, large: 16/17/18 Pro Max)** — 2868 × 1320 landscape
+- `appstore/screenshots/iphone69/01-battle.jpg`
+- `appstore/screenshots/iphone69/02-powers.jpg`
+- `appstore/screenshots/iphone69/03-base.jpg`
+- `appstore/screenshots/iphone69/04-moon.jpg`
+- `appstore/screenshots/iphone69/05-title.jpg`
+
+**iPhone 6.7" display** — 2796 × 1290 landscape
+- `appstore/screenshots/iphone67/01-battle.jpg`
+- `appstore/screenshots/iphone67/02-powers.jpg`
+- `appstore/screenshots/iphone67/03-base.jpg`
+- `appstore/screenshots/iphone67/04-moon.jpg`
+- `appstore/screenshots/iphone67/05-title.jpg`
 
 **iPhone 6.3" display (Dynamic Island, medium: 16/17/18 Pro)** — 2622 × 1206 landscape — **required** iPhone slot
-- `appstore/screenshots/iphone63/01-moon.jpg` — Shattered Moon: 8 players fight around the central crater monument (224×224 map).
-- `appstore/screenshots/iphone63/02-battle.jpg` — Volcano XL battle: USA vs Brazil at 9:00, lava, walls, the whole front on screen.
-- `appstore/screenshots/iphone63/03-base.jpg` — A full China base on Iron Crossroads: refinery, harvesters, infantry, walls, defences.
-- `appstore/screenshots/iphone63/04-frost.jpg` — Frozen Labyrinth: 8 players meet at the shared core in the ice maze.
-- `appstore/screenshots/iphone63/05-title.jpg` — Title screen: IRON FRONT, the 8 playable countries, Tap to deploy.
+- `appstore/screenshots/iphone63/01-battle.jpg`
+- `appstore/screenshots/iphone63/02-powers.jpg`
+- `appstore/screenshots/iphone63/03-base.jpg`
+- `appstore/screenshots/iphone63/04-moon.jpg`
+- `appstore/screenshots/iphone63/05-title.jpg`
 
 **iPad 13" display** — 2752 × 2064 landscape — **required** (the app runs on iPad)
-- `appstore/screenshots/ipad13/01-moon.jpg` — Shattered Moon: 8 players fight around the central crater monument (224×224 map).
-- `appstore/screenshots/ipad13/02-battle.jpg` — Volcano XL battle: USA vs Brazil at 9:00, lava, walls, the whole front on screen.
-- `appstore/screenshots/ipad13/03-base.jpg` — A full China base on Iron Crossroads: refinery, harvesters, infantry, walls, defences.
-- `appstore/screenshots/ipad13/04-frost.jpg` — Frozen Labyrinth: 8 players meet at the shared core in the ice maze.
-- `appstore/screenshots/ipad13/05-title.jpg` — Title screen: IRON FRONT, the 8 playable countries, Tap to deploy.
+- `appstore/screenshots/ipad13/01-battle.jpg`
+- `appstore/screenshots/ipad13/02-powers.jpg`
+- `appstore/screenshots/ipad13/03-base.jpg`
+- `appstore/screenshots/ipad13/04-moon.jpg`
+- `appstore/screenshots/ipad13/05-title.jpg`
+
+**iPad Pro 12.9" display** — 2732 × 2048 landscape
+- `appstore/screenshots/ipad129/01-battle.jpg`
+- `appstore/screenshots/ipad129/02-powers.jpg`
+- `appstore/screenshots/ipad129/03-base.jpg`
+- `appstore/screenshots/ipad129/04-moon.jpg`
+- `appstore/screenshots/ipad129/05-title.jpg`
 
 **Mac** — 2880 × 1800 (16:10) — **required** for the Mac app
-- `appstore/screenshots/mac/01-moon.jpg` — Shattered Moon: 8 players fight around the central crater monument (224×224 map).
-- `appstore/screenshots/mac/02-battle.jpg` — Volcano XL battle: USA vs Brazil at 9:00, lava, walls, the whole front on screen.
-- `appstore/screenshots/mac/03-base.jpg` — A full China base on Iron Crossroads: refinery, harvesters, infantry, walls, defences.
-- `appstore/screenshots/mac/04-frost.jpg` — Frozen Labyrinth: 8 players meet at the shared core in the ice maze.
-- `appstore/screenshots/mac/05-title.jpg` — Title screen: IRON FRONT, the 8 playable countries, Tap to deploy.
+- `appstore/screenshots/mac/01-battle.jpg`
+- `appstore/screenshots/mac/02-powers.jpg`
+- `appstore/screenshots/mac/03-base.jpg`
+- `appstore/screenshots/mac/04-moon.jpg`
+- `appstore/screenshots/mac/05-title.jpg`
