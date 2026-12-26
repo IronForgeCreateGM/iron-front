@@ -1595,8 +1595,9 @@ function harvest(h) {
     }
     case 'ret': {
       if (h.retT == null) h.retT = G.time;
-      // v7.10.1 (f85): also unload at the Command Yard when every refinery/CC is gone (haulers used to freeze forever with a full load)
-      let r = null, bd = 1e9; for (const e of G.ents) if (e.team === h.team && (e.t === 'refinery' || e.t === 'cc' || (G.f85 && e.t === 'hq')) && e.sell < 0 && G.time - e.born > 1.5) { const busy = e.dockBy && e.dockBy !== h.id && byId(e.dockBy) ? 8 : 0; const d = dhypot(e.x - h.x, e.y - h.y) + busy; if (d < bd) { bd = d; r = e; } }
+      // v7.10.1 (f85): unload at the Command Yard only when every refinery/CC is gone (haulers used to freeze forever with a full load). Busy docks still queue at the refinery (side-park) — do not divert to HQ.
+      let r = null, bd = 1e9; for (const e of G.ents) if (e.team === h.team && (e.t === 'refinery' || e.t === 'cc') && e.sell < 0 && G.time - e.born > 1.5) { const busy = e.dockBy && e.dockBy !== h.id && byId(e.dockBy) ? 8 : 0; const d = dhypot(e.x - h.x, e.y - h.y) + busy; if (d < bd) { bd = d; r = e; } }
+      if (!r && G.f85) { for (const e of G.ents) if (e.team === h.team && e.t === 'hq' && e.sell < 0 && G.time - e.born > 1.5) { const d = dhypot(e.x - h.x, e.y - h.y); if (d < bd) { bd = d; r = e; } } }
       if (!r) { if (G.f85) { h.path = []; if (G.time - h.retT > 8) h.retT = G.time; } break; } // nowhere to unload yet — wait without spinning A*
       const dock = { x: r.x, y: r.ty + r.h + 0.5 };
       const free = !r.dockBy || r.dockBy === h.id || !byId(r.dockBy) || byId(r.dockBy).hst !== 'unload' && byId(r.dockBy).dockR !== r.id;
