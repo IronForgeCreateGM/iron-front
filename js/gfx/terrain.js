@@ -336,21 +336,21 @@ function buildFoliage() {
     cl.setRGB(0.8 + R() * 0.4, 0.85 + R() * 0.3, 0.7 + R() * 0.3); gm.setColorAt(k, cl); (R3.grassTile[ti] = R3.grassTile[ti] || []).push(k); k++;
   }
   gm.count = k; R3.grassMax = k; R3.grass = gm; if (mapTh() !== 'grass') { gm.material = gm.material.clone(); gm.material.color.set({ frost: 0x9aa4ad, desert: 0x8a6c3c, volcano: 0x3a2e26, space: 0x2c2440, mech: 0x4a5056, moon: 0x58585c }[mapTh()]); } R3.scene.add(gm);
-  // v7.11 Pass 2: multi-tier procedural pines (bark + layered olive/deep/sunlit foliage) — skip plastic GLB swap
-  const B = new MB(0);
-  B.cyl('t', 0.055, 0.55, 0x3a2818, PBR.RUB, 0, 0.22, 0, { seg: 7, rt: 0.04 });
-  B.cyl('t', 0.035, 0.35, 0x2e2014, PBR.RUB, 0.02, 0.55, 0.01, { seg: 6, rt: 0.022 });
-  const FOL = [0x1a3a18, 0x244820, 0x2f5a26, 0x3a6a2e, 0x4a7a38];
-  for (let i = 0; i < 5; i++) {
-    const y = 0.42 + i * 0.28, r = 0.42 - i * 0.065, h = 0.42 - i * 0.03;
-    B.cone('t', r, h, FOL[i], [0, 0.88, 0], 0, y, 0, { seg: 9 });
-    if (i < 4) B.cone('t', r * 0.72, h * 0.55, FOL[Math.min(4, i + 1)], [0, 0.9, 0], (i % 2 ? 0.04 : -0.03), y + 0.08, (i % 2 ? -0.03 : 0.04), { seg: 7 });
+  // v7.11 Pass 2: multi-tier procedural pines (bark + layered foliage) — skip plastic GLB swap; lite on phone
+  const phone = terrainPhone(), B = new MB(0);
+  B.cyl('t', 0.055, 0.55, 0x3a2818, PBR.RUB, 0, 0.22, 0, { seg: phone ? 5 : 7, rt: 0.04 });
+  if (!phone) B.cyl('t', 0.035, 0.35, 0x2e2014, PBR.RUB, 0.02, 0.55, 0.01, { seg: 6, rt: 0.022 });
+  const FOL = [0x1a3a18, 0x244820, 0x2f5a26, 0x3a6a2e, 0x4a7a38], tiers = phone ? 3 : 5;
+  for (let i = 0; i < tiers; i++) {
+    const y = 0.42 + i * (phone ? 0.34 : 0.28), r = 0.42 - i * 0.065, h = 0.42 - i * 0.03;
+    B.cone('t', r, h, FOL[i], [0, 0.88, 0], 0, y, 0, { seg: phone ? 6 : 9 });
+    if (!phone && i < 4) B.cone('t', r * 0.72, h * 0.55, FOL[Math.min(4, i + 1)], [0, 0.9, 0], (i % 2 ? 0.04 : -0.03), y + 0.08, (i % 2 ? -0.03 : 0.04), { seg: 7 });
   }
   const treeGeo = B.build().t; const trees = [];
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const i = y * MW + x; if (G.map[i] !== 0 || G.oreMax[i] > 0 || nearBase(x + 0.5, y + 0.5)) continue;
     const nearRock = [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [0, 2], [-2, 0], [0, -2]].some(([a, b]) => inb(x + a, y + b) && G.map[(y + b) * MW + x + a] === 1);
     if (R() < (G.void ? 0 : G.desert && !G.custom ? 0 : G.forest && G.forest[i] ? 0.6 : G.custom && (G.desert || G.theme === 'space' || G.theme === 'mech') ? 0 : nearRock ? 0.45 : 0.012)) trees.push([x + 0.2 + R() * 0.6, y + 0.2 + R() * 0.6, 0.7 + R() * 0.7]); }
-  phoneThin(trees, 0.5);
+  phoneThin(trees, phone ? 0.35 : 0.5);
   const tm = new THREE.InstancedMesh(treeGeo, windMat(false, 0.78), trees.length); tm.castShadow = true; tm.receiveShadow = true; tm.frustumCulled = false;
   trees.forEach((t, j) => { e.set((R() - 0.5) * 0.12, R() * 6.28, (R() - 0.5) * 0.12); q.setFromEuler(e); m4.compose(new THREE.Vector3(t[0], heightAt(t[0], t[1]) - 0.04, t[1]), q, new THREE.Vector3(t[2] * (0.85 + R() * 0.25), t[2] * (0.95 + R() * 0.45), t[2] * (0.85 + R() * 0.25))); tm.setMatrixAt(j, m4);
     cl.setRGB(0.75 + R() * 0.35, 0.85 + R() * 0.35, 0.7 + R() * 0.25); tm.setColorAt(j, cl); (R3.treeTile = R3.treeTile || {})[Math.floor(t[1]) * MW + Math.floor(t[0])] = j; });
@@ -361,15 +361,15 @@ function buildFoliage() {
     v.multiplyScalar(n); v.y *= 0.68 + 0.12 * Math.abs(Math.sin(v.x * 5)); p.setXYZ(i, v.x, v.y, v.z); } rg.computeVertexNormals(); }
   const rockCol = G.desert ? 0x8a6a48 : G.void ? 0x6e6e72 : 0x5c564c;
   const RB = new MB(0); RB.add('r', rg, rockCol, [0, 0.92, 0], 0, 0.7, 0);
-  for (let k = 0; k < 4; k++) RB.sph('r', 0.18 + k * 0.02, G.desert ? 0x6a5538 : 0x3a4a2e, [0, 0.95, 0], (k % 2 ? 0.2 : -0.18), 0.35 + k * 0.08, (k > 1 ? 0.15 : -0.2), { sx: 1.4, sy: 0.45, sz: 1.2, seg: 6 });
+  if (!phone) for (let k = 0; k < 4; k++) RB.sph('r', 0.18 + k * 0.02, G.desert ? 0x6a5538 : 0x3a4a2e, [0, 0.95, 0], (k % 2 ? 0.2 : -0.18), 0.35 + k * 0.08, (k > 1 ? 0.15 : -0.2), { sx: 1.4, sy: 0.45, sz: 1.2, seg: 6 });
   const rgeo = RB.build().r; const rocks = [];
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const i = y * MW + x; if (G.map[i] === 1 && !(G.void && G.void[i]) && !(G.mud && G.mud[i]) && !(G.lpit && G.lpit[i]) && R() < (G.void ? 0.8 : 0.3)) rocks.push([x + R(), y + R(), G.void ? 0.45 + R() * 0.75 : 0.28 + R() * 0.55]);
     else if (G.map[i] === 0 && !G.oreMax[i] && R() < 0.02 && !nearBase(x, y)) rocks.push([x + R(), y + R(), 0.12 + R() * 0.14]); }
-  phoneThin(rocks, 0.4);
+  phoneThin(rocks, phone ? 0.3 : 0.4);
   const rm = new THREE.InstancedMesh(rgeo, pbrMaterial(), rocks.length); rm.castShadow = true; rm.receiveShadow = true; rm.frustumCulled = false;
   rocks.forEach((r, j) => { e.set(R() * 2.5, R() * 6, R() * 2.5); q.setFromEuler(e); m4.compose(new THREE.Vector3(r[0], heightAt(r[0], r[1]) + r[2] * 0.08, r[1]), q, new THREE.Vector3(r[2], r[2] * (0.75 + R() * 0.35), r[2])); rm.setMatrixAt(j, m4); });
   R3.scene.add(rm); R3.rocks = rm;
-  { const ac = document.createElement('canvas'); ac.width = ac.height = 64; const ax = ac.getContext('2d'), ag = ax.createRadialGradient(32, 32, 0, 32, 32, 32); ag.addColorStop(0, 'rgba(0,0,0,.55)'); ag.addColorStop(0.55, 'rgba(0,0,0,.2)'); ag.addColorStop(1, 'rgba(0,0,0,0)'); ax.fillStyle = ag; ax.fillRect(0, 0, 64, 64);
+  if (!phone) { const ac = document.createElement('canvas'); ac.width = ac.height = 64; const ax = ac.getContext('2d'), ag = ax.createRadialGradient(32, 32, 0, 32, 32, 32); ag.addColorStop(0, 'rgba(0,0,0,.55)'); ag.addColorStop(0.55, 'rgba(0,0,0,.2)'); ag.addColorStop(1, 'rgba(0,0,0,0)'); ax.fillStyle = ag; ax.fillRect(0, 0, 64, 64);
     const aot = new THREE.CanvasTexture(ac); const ao = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: aot, transparent: true, opacity: 0.5, depthWrite: false, fog: false }), Math.max(1, rocks.length));
     ao.frustumCulled = false; ao.renderOrder = 1; rocks.forEach((r, j) => { m4.compose(new THREE.Vector3(r[0], heightAt(r[0], r[1]) + 0.03, r[1]), new THREE.Quaternion(), new THREE.Vector3(r[2] * 2.2, 1, r[2] * 2.2)); ao.setMatrixAt(j, m4); });
     ao.count = rocks.length; if (rocks.length) R3.scene.add(ao); R3.rockAO = ao; }

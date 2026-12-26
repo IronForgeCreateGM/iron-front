@@ -52,7 +52,8 @@ function cinDispose() {
 function cinBuild() {
   cinBoot();
   if (CIN.built) return;
-  if (cinSkipTheme()) { CIN.built = 1; cinAtmosBuild(); cinWaterReflectInit(); cinApplyQuality(R3.q || {}); return; }
+  // Performance/Quiet/Mobile: skip density meshes (sandbags/craters) — keeps phone HUD responsive
+  if (cinLite() || cinSkipTheme()) { CIN.built = 1; if (!cinLite()) cinAtmosBuild(); cinWaterReflectInit(); cinApplyQuality(R3.q || {}); return; }
   CIN.built = 1;
   const R = mkRng((G.opts.seed | 0) + 7110), nearBase = (x, y) => (G.starts || []).some(s => Math.hypot(s[0] - x, s[1] - y) < 8);
   const sand = [], craters = [], casings = [];
