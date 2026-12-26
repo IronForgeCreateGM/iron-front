@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src 'self' blob: https://browser.sentry-cdn.com/11.10.0/ https://cdn.jsdelivr.net/npm/posthog-js@1.445.1/ https://us-assets.i.posthog.com https://us.i.posthog.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Iron Front"><meta name="theme-color" content="#0c1420"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png"><link rel="icon" type="image/png" href="icons/icon-192.png">
 <title>Iron Front</title>
-<link rel="stylesheet" href="style.css?v=7.10.0">
+<link rel="stylesheet" href="style.css?v=7.12.0">
 </head><body>
 <!-- v7.9.42 (audit 8/8): slow-connection loading notice: js/loadind.js shows it (html.ifSlow) if the game scripts are still loading after 3 s; html.ifReady at DOMContentLoaded hides it -->
 <div id="loadInd" role="status" aria-live="polite"><span class="ldSpin" aria-hidden="true"></span><span>Loading game… slow connection, hang on</span></div>
@@ -32,9 +32,9 @@
   <div class="tsIn"><div class="tsKick">REAL-TIME STRATEGY</div><h1 class="tsLogo" data-logo>IRON<span>FRONT</span></h1><div class="tsTag">Command · Conquer · Endure</div>
   <div class="tsFlags" id="tsFlags"></div>
   <button id="tsGo" class="tsGo">TAP TO DEPLOY</button><div class="tsKey">or press any key</div></div>
-  <div class="tsFoot"><span>v7.10.0</span><span>NEW: Commander Powers · veteran units · battle music · Quick Battle</span></div></div>
+  <div class="tsFoot"><span>v7.12.0</span><span>NEW: Spatial audio · HUD polish · screen-shake control</span></div></div>
 <div id="menu" class="screen"><div class="panel">
-  <h1>IRON<span>FRONT</span></h1><p class="sub">Real-time strategy · v7.10.0</p>
+  <h1>IRON<span>FRONT</span></h1><p class="sub">Real-time strategy · v7.12.0</p>
   <div id="homeBtns">
     <button id="resumeMatchBtn" class="big resume" style="display:none">⏯ Resume match</button>
     <div id="homeCareer" style="display:none"></div>
@@ -126,8 +126,10 @@
   <label>Reduce motion <select id="setMotion"><option value="auto">Auto (follow device setting)</option><option value="on">On (no screen shake, calm menus)</option><option value="off">Off</option></select></label>
   <label>Team shapes <select id="setTShape"><option value="on">On (shape badge per player, not just colour)</option><option value="off">Off</option></select></label>
   <label>Health bars <select id="setHB"><option value="smart">Selected, hovered &amp; damaged</option><option value="selected">Selected &amp; hovered only</option><option value="always">Always</option></select></label>
-  <label>Volume <input type="range" id="setVol" min="0" max="1" step="0.05"></label>
+  <label>Master volume <input type="range" id="setVol" min="0" max="1" step="0.05"></label>
+  <label>SFX volume <input type="range" id="setSfx" min="0" max="1" step="0.05"></label>
   <label>Music <input type="range" id="setMus" min="0" max="1" step="0.05"></label>
+  <label>Screen shake <input type="range" id="setShake" min="0" max="1" step="0.05" title="0 = off, 1 = full. Reduce Motion still disables shake entirely."></label>
   <label><input type="checkbox" id="setCoach"> Next-step tips during a match</label>
   <label><input type="checkbox" id="setQuiet"> 🍃 Quiet mode (M) — caps FPS, 1x resolution, lighter FX</label>
   <label>Quiet mode FPS cap <select id="setQuietFps"><option value="60">60</option><option value="30">30</option></select></label>
@@ -139,51 +141,51 @@
 </div></div>
 <div id="end" class="screen" style="display:none"><div class="panel"><h1 id="endTitle"></h1><div id="endRun" style="display:none"></div><div id="endSum"></div><div class="endBtns"><button id="rematchBtn" class="big" style="display:none">⟳ Rematch</button><button id="nextBtn" class="big" style="display:none"></button></div><p id="endStats"></p><button id="saveRepBtn">💾 Save replay</button> <button class="quitBtn">Main menu</button></div></div>
 <pre id="err"></pre>
-<script src="js/prodgate.js?v=7.10.0"></script>
-<script src="js/loadind.js?v=7.10.0"></script>
-<script src="js/extlinks.js?v=7.10.0"></script>
-<script src="js/appfeel.js?v=7.10.0"></script>
-<script src="js/motion.js?v=7.10.0"></script>
-<script src="js/teamshape.js?v=7.10.0"></script>
-<script src="js/bgtick.js?v=7.10.0"></script>
-<script src="js/sentry.js?v=7.10.0"></script>
-<script src="js/analytics.js?v=7.10.0"></script>
-<script src="vendor/three.min.js?v=7.10.0"></script>
-<script src="js/data.js?v=7.10.0"></script>
-<script src="js/unlock.js?v=7.10.0"></script>
-<script src="js/sim.js?v=7.10.0"></script>
-<script src="js/ai.js?v=7.10.0"></script>
-<script src="js/endless.js?v=7.10.0"></script>
-<script src="js/net.js?v=7.10.0"></script>
-<script src="js/audio.js?v=7.10.0"></script>
-<script src="js/music.js?v=7.10.0"></script>
-<script src="js/gfx/models.js?v=7.10.0"></script>
-<script src="js/gfx/terrain.js?v=7.10.0"></script>
-<script src="js/gfx/groundtex.js?v=7.10.0"></script>
-<script src="js/gfx/props.js?v=7.10.0"></script>
-<script src="js/gfx/fx.js?v=7.10.0"></script>
-<script src="js/gfx/post.js?v=7.10.0"></script>
-<script src="js/render.js?v=7.10.0"></script>
-<script src="js/gfx/construct.js?v=7.10.0"></script>
-<script src="js/gfx/juice.js?v=7.10.0"></script>
-<script src="js/gfx/flags.js?v=7.10.0"></script>
-<script src="vendor/GLTFLoader.js?v=7.10.0"></script>
-<script src="js/gfx/glb.js?v=7.10.0"></script>
-<script src="js/ui.js?v=7.10.0"></script>
-<script src="js/command.js?v=7.10.0"></script>
-<script src="js/career.js?v=7.10.0"></script>
-<script src="js/net-config.js?v=7.10.0"></script>
+<script src="js/prodgate.js?v=7.12.0"></script>
+<script src="js/loadind.js?v=7.12.0"></script>
+<script src="js/extlinks.js?v=7.12.0"></script>
+<script src="js/appfeel.js?v=7.12.0"></script>
+<script src="js/motion.js?v=7.12.0"></script>
+<script src="js/teamshape.js?v=7.12.0"></script>
+<script src="js/bgtick.js?v=7.12.0"></script>
+<script src="js/sentry.js?v=7.12.0"></script>
+<script src="js/analytics.js?v=7.12.0"></script>
+<script src="vendor/three.min.js?v=7.12.0"></script>
+<script src="js/data.js?v=7.12.0"></script>
+<script src="js/unlock.js?v=7.12.0"></script>
+<script src="js/sim.js?v=7.12.0"></script>
+<script src="js/ai.js?v=7.12.0"></script>
+<script src="js/endless.js?v=7.12.0"></script>
+<script src="js/net.js?v=7.12.0"></script>
+<script src="js/audio.js?v=7.12.0"></script>
+<script src="js/music.js?v=7.12.0"></script>
+<script src="js/gfx/models.js?v=7.12.0"></script>
+<script src="js/gfx/terrain.js?v=7.12.0"></script>
+<script src="js/gfx/groundtex.js?v=7.12.0"></script>
+<script src="js/gfx/props.js?v=7.12.0"></script>
+<script src="js/gfx/fx.js?v=7.12.0"></script>
+<script src="js/gfx/post.js?v=7.12.0"></script>
+<script src="js/render.js?v=7.12.0"></script>
+<script src="js/gfx/construct.js?v=7.12.0"></script>
+<script src="js/gfx/juice.js?v=7.12.0"></script>
+<script src="js/gfx/flags.js?v=7.12.0"></script>
+<script src="vendor/GLTFLoader.js?v=7.12.0"></script>
+<script src="js/gfx/glb.js?v=7.12.0"></script>
+<script src="js/ui.js?v=7.12.0"></script>
+<script src="js/command.js?v=7.12.0"></script>
+<script src="js/career.js?v=7.12.0"></script>
+<script src="js/net-config.js?v=7.12.0"></script>
 <!-- v7.9.39 (audit 5/8): the Trystero network bundles (vendor/trystero-*.js, ~550 KB) are loaded by js/online.js after the page is up (or at once on Host/Join/?room=), not here -->
-<script src="js/relay.js?v=7.10.0"></script>
-<script src="js/chatsafe.js?v=7.10.0"></script>
-<script src="js/online.js?v=7.10.0"></script>
-<script src="js/quickmatch.js?v=7.10.0"></script>
-<script src="js/main.js?v=7.10.0"></script>
-<script src="js/resume.js?v=7.10.0"></script>
-<script src="js/featured-maps.js?v=7.10.0"></script>
-<script src="js/editor.js?v=7.10.0"></script>
-<script src="js/gpuloss.js?v=7.10.0"></script>
-<script src="js/mobile.js?v=7.10.0"></script>
-<script src="js/fullscreen.js?v=7.10.0"></script>
-<script src="js/howto.js?v=7.10.0"></script>
+<script src="js/relay.js?v=7.12.0"></script>
+<script src="js/chatsafe.js?v=7.12.0"></script>
+<script src="js/online.js?v=7.12.0"></script>
+<script src="js/quickmatch.js?v=7.12.0"></script>
+<script src="js/main.js?v=7.12.0"></script>
+<script src="js/resume.js?v=7.12.0"></script>
+<script src="js/featured-maps.js?v=7.12.0"></script>
+<script src="js/editor.js?v=7.12.0"></script>
+<script src="js/gpuloss.js?v=7.12.0"></script>
+<script src="js/mobile.js?v=7.12.0"></script>
+<script src="js/fullscreen.js?v=7.12.0"></script>
+<script src="js/howto.js?v=7.12.0"></script>
 </body></html>

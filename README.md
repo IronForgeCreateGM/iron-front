@@ -1,4 +1,12 @@
-# Iron Front: browser RTS (v7.10.0)
+# Iron Front: browser RTS (v7.12.0)
+
+## v7.12.0: Spatial battle audio & tactical HUD polish
+- **Spatial Web Audio.** Camera-relative 3D panning (PannerNode + listener, StereoPanner fallback), distance attenuation and low-pass muffling so left/right/distant firefights sit in the soundscape.
+- **Richer combat SFX.** Tank cannon thump + reload click, autocannon bursts, whistling artillery, Doppler jet flybys, helicopter rotor thumps, infantry crackle, armour ricochets, construction hums, crisp radio confirmation beeps.
+- **Adaptive music.** Calm strategic pad → driving percussion/brass in major fights → triumphant/somber end stingers. Master / SFX / Music sliders; persisted mute; bulletproof iOS Safari unlock.
+- **Combat juice.** Calibrated, distance-scaled camera shake with a Settings intensity slider (Reduce Motion still disables it). Pulsing selection rings, clearer rally paths, attack-move crosshair markers, Ace star badges, smooth Commander Power cooldown and resource counters.
+- Render/UI/audio only — sim, lockstep and bots unchanged.
+
 
 ## v7.10.0: Commander Powers, veterans, and a battlefield with weight
 - **Commander Powers.** Destroying enemies and holding oil derricks or outposts earns ★ Command Points (losing units gives a little back). Spend them on Recon Sweep, Field Repair, Artillery Barrage and one power only your country has:

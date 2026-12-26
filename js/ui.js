@@ -2,7 +2,7 @@
 // ===== DOM UI: sidebar, context panel, alerts, minimap, overlay, input, hotkeys, settings =====
 const HOTKEYS = ['t', 'y', 'u', 'i', 'o', 'j', 'k', 'l'];
 const UI = { sel: [], tab: 'bld', placing: null, mode: null, mouse: { x: -1, y: -1, down: false, sx: 0, sy: 0 }, keys: {}, groups: {}, lastGroupKey: null, lastGroupT: 0, msgT: 0, lastClick: 0, pings: [], alerts: [], gridList: [],
-  set: Object.assign({ edge: 1, hbars: 'smart', fps: false, vol: 0.45, quality: 'auto', bri: 0, con: 1.15, sat: 1.22 }, JSON.parse(localStorage.getItem('if_settings') || '{}')) };
+  set: Object.assign({ edge: 1, hbars: 'smart', fps: false, vol: 0.45, sfx: 1, mus: 0.5, shake: 0.7, quality: 'auto', bri: 0, con: 1.15, sat: 1.22 }, JSON.parse(localStorage.getItem('if_settings') || '{}')) };
 const $ = id => document.getElementById(id);
 function saveSet() { localStorage.setItem('if_settings', JSON.stringify(UI.set)); localStorage.setItem('if_quality', UI.set.quality); }
 function uiMsg(s) { const m = $('msg'); if (!m) return; m.textContent = s; m.style.opacity = 1; UI.msgT = 3; }
@@ -29,7 +29,8 @@ function uiSetup() {
   $('setBtn').onclick = () => openSettings(true);
   $('quietBtn').onclick = () => toggleQuiet(); $('quietBtn').classList.toggle('on', !!UI.set.quiet); document.body.classList.toggle('quiet', !!UI.set.quiet); if (UI.set.quiet) applyQuality('quiet');
   { const qf = $('setQuietFps'); qf.value = UI.set.quietFps || '60'; qf.onchange = () => { UI.set.quietFps = qf.value; saveSet(); }; const qc = $('setQuiet'); qc.checked = !!UI.set.quiet; qc.onchange = () => toggleQuiet(qc.checked); }
-  $('muteBtn').onclick = () => { AU.muted = !AU.muted; $('muteBtn').textContent = AU.muted ? '🔇' : '🔊'; };
+  $('muteBtn').onclick = () => { AU.muted = !AU.muted; try { localStorage.setItem('if_muted', AU.muted ? '1' : '0'); } catch (e) {} $('muteBtn').textContent = AU.muted ? '🔇' : '🔊'; };
+  try { if (localStorage.getItem('if_muted') === '1') { AU.muted = true; $('muteBtn').textContent = '🔇'; } } catch (e) {}
   const cv = $('view');
   cv.addEventListener('contextmenu', e => e.preventDefault());
   cv.addEventListener('mousemove', e => { const r = (R3.renderer ? R3.renderer.domElement : cv).getBoundingClientRect(); const nx = e.clientX - r.left, ny = e.clientY - r.top;
@@ -56,9 +57,12 @@ function uiSetup() {
   const ed = $('setEdge'); ed.value = UI.set.edge; ed.oninput = () => { UI.set.edge = +ed.value; saveSet(); };
   const hb = $('setHB'); hb.value = UI.set.hbars; hb.onchange = () => { UI.set.hbars = hb.value; saveSet(); };
   const fp = $('setFps'); fp.checked = UI.set.fps; fp.onchange = () => { UI.set.fps = fp.checked; saveSet(); };
-  const vo = $('setVol'); vo.value = UI.set.vol; vo.oninput = () => { UI.set.vol = +vo.value; AU.vol = UI.set.vol; if (AU.master) AU.master.gain.value = AU.vol; saveSet(); };
-  AU.vol = UI.set.vol;
-  { const mu = $('setMus'); mu.value = UI.set.mus != null ? UI.set.mus : 0.5; mu.oninput = () => { UI.set.mus = +mu.value; saveSet(); }; const co = $('setCoach'); co.checked = coachPref(); co.onchange = () => { UI.set.coach = co.checked; saveSet(); }; }
+  const vo = $('setVol'); vo.value = UI.set.vol; vo.oninput = () => { UI.set.vol = +vo.value; if (typeof setMasterVol === 'function') setMasterVol(UI.set.vol); else { AU.vol = UI.set.vol; if (AU.master) AU.master.gain.value = AU.vol; } saveSet(); };
+  if (typeof setMasterVol === 'function') setMasterVol(UI.set.vol); else AU.vol = UI.set.vol;
+  { const sf = $('setSfx'); if (sf) { sf.value = UI.set.sfx != null ? UI.set.sfx : 1; sf.oninput = () => { UI.set.sfx = +sf.value; if (typeof setSfxVol === 'function') setSfxVol(UI.set.sfx); saveSet(); }; if (typeof setSfxVol === 'function') setSfxVol(UI.set.sfx != null ? UI.set.sfx : 1); }
+    const mu = $('setMus'); mu.value = UI.set.mus != null ? UI.set.mus : 0.5; mu.oninput = () => { UI.set.mus = +mu.value; saveSet(); };
+    const sh = $('setShake'); if (sh) { sh.value = UI.set.shake != null ? UI.set.shake : 0.7; sh.oninput = () => { UI.set.shake = +sh.value; saveSet(); }; }
+    const co = $('setCoach'); co.checked = coachPref(); co.onchange = () => { UI.set.coach = co.checked; saveSet(); }; }
   for (const [id, k, u] of [['setBri', 'bri', 'uBri'], ['setCon', 'con', 'uCon'], ['setSat', 'sat', 'uSat']]) { const el = $(id); el.value = UI.set[k]; POST.final.uniforms[u].value = UI.set[k]; el.oninput = () => { UI.set[k] = +el.value; POST.final.uniforms[u].value = UI.set[k]; saveSet(); }; }
   $('setClose').onclick = () => openSettings(false);
   setTimeout(() => { minimap(); sidebar(); }, 0);
@@ -343,7 +347,12 @@ function uiFrame(dt) {
 function MOBL() { return typeof MOB !== 'undefined' && MOB.on; }
 function sidebar() {
   const P = G.players[ME];
-  $('cr').textContent = '$' + Math.floor(P.cr); $('gas').textContent = '◆ ' + Math.floor(P.gas);
+  // v7.12.0: ease resource counters toward the real values so big paydays don't jump
+  UI._cr = UI._cr == null ? P.cr : UI._cr + (P.cr - UI._cr) * Math.min(1, 0.18 + Math.abs(P.cr - UI._cr) / 800);
+  UI._gas = UI._gas == null ? P.gas : UI._gas + (P.gas - UI._gas) * Math.min(1, 0.2 + Math.abs(P.gas - UI._gas) / 40);
+  const crT = '$' + Math.floor(UI._cr), gasT = '◆ ' + Math.floor(UI._gas);
+  if ($('cr').textContent !== crT) { $('cr').textContent = crT; $('cr').classList.remove('tick'); void $('cr').offsetWidth; $('cr').classList.add('tick'); }
+  if ($('gas').textContent !== gasT) { $('gas').textContent = gasT; $('gas').classList.remove('tick'); void $('gas').offsetWidth; $('gas').classList.add('tick'); }
   const pb = $('powbar'); const frac = P.gen ? Math.min(1, P.use / P.gen) : 1; pb.style.width = (frac * 100) + '%'; pb.style.background = P.pow < 0 ? '#ff4d3d' : frac > 0.85 ? '#ffc23d' : '#4dff7a';
   $('powtxt').textContent = `${P.use} / ${P.gen}` + (P.pow < 0 ? '  LOW POWER' : '');
   const sites = {}; for (const e of G.ents) if (e.con && e.team === ME && e.hp > 0) { const k = e.t === 'gtower' ? 'wall' : e.t, o = sites[k] || (sites[k] = { n: 0, p: 0 }); o.n++; if (!e.con.w) o.p = Math.max(o.p, e.con.p); }
@@ -480,12 +489,17 @@ function overlay() {
       x.fillStyle = 'rgba(0,0,0,.45)'; for (let i = 1; i < 10; i++) x.fillRect(p.x - cw / 2 + cw * i / 10, cy, 1, 4);
       if (e.w > 1) { x.font = 'bold 11px system-ui,sans-serif'; x.textAlign = 'center'; x.fillStyle = '#ffd88a'; x.strokeStyle = 'rgba(0,0,0,.85)'; x.lineWidth = 3; const tx = '🏗 ' + Math.floor(e.con.p * 100) + '%' + (e.con.w ? ' · waiting' : ''); x.strokeText(tx, p.x, cy - 4); x.fillText(tx, p.x, cy - 4); x.textAlign = 'left'; } }
     if (e.t === 'harv' && e.load > 0) { x.fillStyle = '#e8b030'; x.fillRect(p.x - w / 2, p.y + 4, w * e.load / HARV_CAP, 2); }
-    if (e.sel && e.kind === 'b' && e.rally && e.team === ME) { const r = worldToScreen(e.rally.x, e.rally.y, heightAt(e.rally.x, e.rally.y)); x.strokeStyle = 'rgba(120,255,140,.7)'; x.setLineDash([5, 5]); x.beginPath(); x.moveTo(p.x, p.y + 20); x.lineTo(r.x, r.y); x.stroke(); x.setLineDash([]); x.fillStyle = '#7f8'; x.fillRect(r.x - 1, r.y - 14, 2, 14); x.fillRect(r.x + 1, r.y - 14, 9, 6); }
+    if (e.sel && e.kind === 'b' && e.rally && e.team === ME) { const r = worldToScreen(e.rally.x, e.rally.y, heightAt(e.rally.x, e.rally.y)); // v7.12.0 clearer rally path + flag
+      x.strokeStyle = 'rgba(90,255,140,.85)'; x.lineWidth = 2; x.setLineDash([6, 4]); x.beginPath(); x.moveTo(p.x, p.y + 18); x.lineTo(r.x, r.y); x.stroke(); x.setLineDash([]); x.lineWidth = 1;
+      x.fillStyle = '#6f8'; x.fillRect(r.x - 1.5, r.y - 16, 3, 16); x.fillStyle = '#7dff9a'; x.beginPath(); x.moveTo(r.x + 1.5, r.y - 16); x.lineTo(r.x + 12, r.y - 12); x.lineTo(r.x + 1.5, r.y - 8); x.fill(); }
     if (e.sel && e.kind === 'u' && e.team === ME && (e.path.length || (e.wq && e.wq.length)) && UI.sel.length <= 24 && !far) {
-      x.strokeStyle = e.order === 'amove' ? 'rgba(255,120,90,.55)' : 'rgba(120,255,140,.45)'; x.setLineDash(e.order === 'amove' ? [8, 3, 2, 3] : [3, 4]); x.beginPath(); let q = worldToScreen(rs.x, rs.y, 0.05); x.moveTo(q.x, q.y); // v7.9.32 attack-move also differs by dash, not only colour
+      const am = e.order === 'amove'; x.strokeStyle = am ? 'rgba(255,110,70,.7)' : 'rgba(100,255,150,.55)'; x.lineWidth = am ? 2.2 : 1.6; x.setLineDash(am ? [9, 3, 2, 3] : [3, 4]); x.beginPath(); let q = worldToScreen(rs.x, rs.y, 0.05); x.moveTo(q.x, q.y);
       for (const pt of e.path) { q = worldToScreen(pt.x, pt.y, heightAt(pt.x, pt.y)); x.lineTo(q.x, q.y); }
       for (const pt of (e.wq || [])) { q = worldToScreen(pt.x, pt.y, heightAt(pt.x, pt.y)); x.lineTo(q.x, q.y); }
-      x.stroke(); x.setLineDash([]);
+      x.stroke(); x.setLineDash([]); x.lineWidth = 1;
+      // destination marker: crosshair for attack-move, disc for move
+      const end = (e.wq && e.wq.length) ? e.wq[e.wq.length - 1] : e.path[e.path.length - 1];
+      if (end) { q = worldToScreen(end.x, end.y, heightAt(end.x, end.y)); if (am || end.am) { x.strokeStyle = '#ff6644'; x.lineWidth = 1.8; x.beginPath(); x.arc(q.x, q.y, 7, 0, 7); x.moveTo(q.x - 10, q.y); x.lineTo(q.x + 10, q.y); x.moveTo(q.x, q.y - 10); x.lineTo(q.x, q.y + 10); x.stroke(); x.lineWidth = 1; } else { x.fillStyle = '#7f8'; x.beginPath(); x.arc(q.x, q.y, 4, 0, 7); x.fill(); } }
       for (const pt of (e.wq || [])) { q = worldToScreen(pt.x, pt.y, heightAt(pt.x, pt.y)); x.fillStyle = pt.am ? '#f86' : '#7f8'; x.beginPath(); x.arc(q.x, q.y, 3, 0, 7); x.fill(); }
     }
   }

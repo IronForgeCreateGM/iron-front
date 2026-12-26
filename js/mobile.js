@@ -246,7 +246,8 @@ function mobGameInit() {
 }
 function mobHud() {
   const P = G.players[ME], $m = id => document.getElementById(id);
-  $m('mCr').textContent = '$' + Math.floor(P.cr); $m('mGas').textContent = '◆ ' + Math.floor(P.gas);
+  MOB._cr = MOB._cr == null ? P.cr : MOB._cr + (P.cr - MOB._cr) * 0.22; MOB._gas = MOB._gas == null ? P.gas : MOB._gas + (P.gas - MOB._gas) * 0.25;
+  $m('mCr').textContent = '$' + Math.floor(MOB._cr); $m('mGas').textContent = '◆ ' + Math.floor(MOB._gas);
   const frac = P.gen ? Math.min(1, P.use / P.gen) : 1, pw = $m('mPow'); pw.style.width = (frac * 100) + '%'; pw.style.background = P.pow < 0 ? '#ff4d3d' : frac > 0.85 ? '#ffc23d' : '#4dff7a';
   $m('mPowT').textContent = P.pow < 0 ? 'LOW POWER' : '⚡' + (P.gen - P.use);
   $m('mPowerBtn').style.display = MOB.auto.power && P.pow < 15 && avail(ME, 'power') ? '' : 'none';
