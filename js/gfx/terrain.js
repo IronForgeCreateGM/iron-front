@@ -197,7 +197,8 @@ function buildTerrain3() {
   const sk = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: { space: 0x0c0b16, mech: 0x26292d }[G.theme] || (G.desert ? 0x4a3a28 : 0x1c2416), roughness: 1 }));
   sk.position.set(MW / 2, -0.6, MH / 2); R3.scene.add(sk);
   const edge = new THREE.Mesh(new THREE.BoxGeometry(MW + 0.6, 0.6, MH + 0.6), new THREE.MeshStandardMaterial({ color: 0x2a2a28, roughness: 0.9 })); edge.position.set(MW / 2, -0.62, MH / 2); R3.scene.add(edge); }
-  if (typeof propsReset === 'function') propsReset(); buildFogOverlay(); if (!G.void) buildWater(); buildOre(); buildFoliage(); buildVents(); buildLandmarks(); buildSurfaces(); if (G.desert) buildDesert(); if (G.theme === 'space' || G.theme === 'mech' || G.theme === 'moon') buildThemeSky(); if (typeof propsBuildScatter === 'function') propsBuildScatter();
+  if (typeof propsReset === 'function') propsReset(); buildFogOverlay(); if (!G.void) buildWater(); buildOre(); buildFoliage(); buildVents(); buildLandmarks(); buildSurfaces(); if (G.desert) buildDesert(); if (G.theme === 'space' || G.theme === 'mech' || G.theme === 'moon') buildThemeSky();   if (typeof propsBuildScatter === 'function') propsBuildScatter();
+  if (typeof CIN !== 'undefined') CIN.built = 0; // v7.11.0: cinBuild runs after buildFx3 (needs scorch tex)
 }
 function buildWater() {
   // height texture for shoreline foam (bytes)
@@ -229,6 +230,9 @@ function buildWater() {
         float foamN = vnoise(q*6.0 + vec2(t*0.4, -t*0.3)) * mix(0.5, vnoise(q*13.0 - t*0.5), aa);
         float foam = smoothstep(0.32, 0.0, depth) * (0.55 + 0.9*foamN) + smoothstep(0.55, 0.45, abs(depth - 0.25 - 0.1*sin(t*1.5 + q.x*2.0)))*0.25*foamN;
         foam = clamp(foam, 0.0, 1.0);
+        // v7.11.0: animated shoreline ripple bands
+        float rip = 0.5 + 0.5 * sin(q.x * 3.1 + q.y * 2.4 - t * 2.4) * sin(q.x * 1.7 - q.y * 2.9 + t * 1.8);
+        foam = clamp(foam + smoothstep(0.28, 0.05, depth) * rip * 0.22 * aa, 0.0, 1.0);
         col = mix(col + spec, vec3(0.85, 0.9, 0.92), foam);
         float a = clamp(0.55 + depth*0.6 + fres*0.3, 0.0, 0.94); a = max(a, foam);
         a *= smoothstep(0.0, 0.14, depth + 0.03);

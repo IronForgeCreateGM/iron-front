@@ -37,13 +37,21 @@ function pbrMaterial() {
           diffuseColor.rgb *= 1.0 - 0.22 * gr * gr;
           float dirt = (1.0 - smoothstep(0.02, 0.3, vLoc.y)) * (1.0 - step(0.004, vPbr.z)); // blender-trial: glb aircraft carry pbr.z=0.005 -> no ground dirt
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.105, 0.075), dirt * 0.5);
+          // v7.11.0: panel seams + rivets + fine scratches on metallic/paint hulls (reads at RTS zoom without muddy contrast)
+          float metalish = step(0.35, vPbr.x);
+          float seam = max(smoothstep(0.015, 0.0, abs(fract(vLoc.x * 4.2 + 0.5) - 0.5)), smoothstep(0.015, 0.0, abs(fract(vLoc.z * 3.6 + 0.5) - 0.5)));
+          diffuseColor.rgb *= 1.0 - seam * (0.18 + 0.12 * metalish) * paint;
+          float riv = step(0.92, vnoise3(floor(vLoc.xz * 9.0) + vLoc.y * 3.0));
+          diffuseColor.rgb += riv * metalish * 0.08;
+          float scratch = smoothstep(0.72, 0.9, vnoise3(vLoc.xz * 38.0 + vLoc.y * 11.0)) * paint;
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.72, scratch * 0.35);
         }`)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vPbr.x;')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vPbr.y;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vPbr.y * (1.0 - step(0.5, vPbr.x) * 0.08);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vPbr.z;');
     fowPatch(sh);
   };
-  m.customProgramCacheKey = () => 'pbrv2';
+  m.customProgramCacheKey = () => 'pbrv3';
   return PBR_MAT = m;
 }
 // instanced meshes WITH per-instance colour need their own material: three r149 keeps one program per material and does not

@@ -3,10 +3,15 @@
 // Reads G / R3 / FX only; never writes sim state. Math.random + mkRng(G.opts.seed + …) for placement.
 const CIN = {
   on: 1, reflect: 1, mblur: 1, blastLights: 1, weather: 1,
-  camVel: new THREE.Vector2(), camZoomVel: 0, shockUV: new THREE.Vector2(0.5, 0.5), shockStr: 0,
-  _pcam: new THREE.Vector3(), _pproj: new THREE.Matrix4(), _pend: new THREE.Vector2(),
+  camVel: null, camZoomVel: 0, shockUV: null, shockStr: 0,
+  _pcam: null, _pproj: null, _pend: null,
 };
-R3.cinema = CIN;
+function cinBoot() {
+  if (CIN.camVel) return;
+  CIN.camVel = new THREE.Vector2(); CIN.shockUV = new THREE.Vector2(0.5, 0.5);
+  CIN._pcam = new THREE.Vector3(); CIN._pproj = new THREE.Matrix4(); CIN._pend = new THREE.Vector2();
+  if (typeof R3 !== 'undefined') R3.cinema = CIN;
+}
 function cinLite() {
   if (typeof UI !== 'undefined' && UI.set && UI.set.quiet) return true;
   const q = R3.qName;
@@ -31,11 +36,26 @@ function cinPlaceIM(im, list, yOff) {
   });
   im.count = list.length; im.instanceMatrix.needsUpdate = true;
 }
+function cinDispose() {
+  for (const k of ['sand', 'crater', 'casings', 'foam', 'atmos', 'trkMesh']) {
+    const m = CIN[k]; if (!m) continue;
+    if (R3.scene) R3.scene.remove(m); if (m.geometry) m.geometry.dispose();
+    if (m.material) { if (m.material.map) m.material.map.dispose(); m.material.dispose(); }
+    CIN[k] = null;
+  }
+  if (CIN.godRays) { for (const m of CIN.godRays) { if (R3.scene) R3.scene.remove(m); m.geometry.dispose(); m.material.dispose(); } CIN.godRays = null; }
+  if (CIN.weatherSys) { if (R3.scene) R3.scene.remove(CIN.weatherSys.mesh); CIN.weatherSys = null; }
+  if (CIN.blastPool) { for (const p of CIN.blastPool) { if (R3.scene) R3.scene.remove(p.L); } CIN.blastPool = null; }
+  if (CIN.refRT) { CIN.refRT.dispose(); CIN.refRT = null; }
+  CIN.built = 0; CIN.refPatched = 0; CIN.atmos = null; CIN.trkLast = null; CIN._pcamInit = 0;
+}
 function cinBuild() {
-  if (CIN.built || cinSkipTheme()) { CIN.built = 1; return; }
+  cinBoot();
+  if (CIN.built) return;
+  if (cinSkipTheme()) { CIN.built = 1; cinAtmosBuild(); cinWaterReflectInit(); cinApplyQuality(R3.q || {}); return; }
   CIN.built = 1;
   const R = mkRng((G.opts.seed | 0) + 7110), nearBase = (x, y) => (G.starts || []).some(s => Math.hypot(s[0] - x, s[1] - y) < 8);
-  const sand = [], craters = [], casings = [], foam = [];
+  const sand = [], craters = [], casings = [];
   // sandbag / barricade arcs near spawn starts (offset from tile centers)
   for (const [sx, sy] of G.starts || []) {
     const n = 10 + ((R() * 6) | 0);
@@ -53,27 +73,24 @@ function cinBuild() {
     const px = x + 0.12 + R() * 0.76, py = y + 0.12 + R() * 0.76;
     if (nearBase(px, py)) continue;
     const r0 = R(), r1 = R();
-    if (r0 < 0.018 && heightAt(px, py) < 0.35) craters.push([px, py, R() * 6.28, 1.4 + r1 * 2.2, 1, 1.4 + r1 * 2.2]);
+    // fewer, smaller opaque scorches (alpha planes go white on SwiftShader)
+    if (r0 < 0.012 && heightAt(px, py) < 0.35) craters.push([px, py, R() * 6.28, 0.9 + r1 * 1.1, 1, 0.9 + r1 * 1.1]);
     if (WR && WR[i] > 0.55 && r1 < 0.012) casings.push([px, py, R() * 6.28, 0.55 + R() * 0.2, 1, 0.55 + R() * 0.2]);
-    let shore = false;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const k = (y + dy) * MW + (x + dx); if (G.map[k] === 2 && !(G.bridge && G.bridge[k])) { shore = true; break; }
-    }
-    if (shore && r0 < 0.22) foam.push([px, py, R() * 6.28, 0.35 + r1 * 0.25, 0.9 + r1 * 0.4, 0.35 + r1 * 0.25]);
   }
-  if (typeof phoneThin === 'function') { phoneThin(sand, 0.55); phoneThin(craters, 0.45); phoneThin(casings, 0.5); phoneThin(foam, 0.5); }
+  if (typeof phoneThin === 'function') { phoneThin(sand, 0.55); phoneThin(craters, 0.45); phoneThin(casings, 0.5); }
   const SB = new MB(0);
   for (let k = 0; k < 4; k++) SB.box('s', 0.42, 0.28, 0.32, COL.KHAKI, PBR.CONC, 0, 0.14, k * 0.18 - 0.18, { bevel: 0.04 });
-  const sandGeo = SB.build().s, scorchTex = FX.scorch && FX.scorch.material && FX.scorch.material.map;
+  const sandGeo = SB.build().s;
   CIN.sand = new THREE.InstancedMesh(sandGeo, pbrMaterial(), Math.max(1, sand.length)); CIN.sand.castShadow = true; CIN.sand.receiveShadow = true; CIN.sand.frustumCulled = false;
   cinPlaceIM(CIN.sand, sand, 0.02); R3.scene.add(CIN.sand);
-  CIN.crater = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: scorchTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), Math.max(1, craters.length));
-  CIN.crater.frustumCulled = false; CIN.crater.renderOrder = 1; cinPlaceIM(CIN.crater, craters, 0.03); R3.scene.add(CIN.crater);
+  // opaque dark scorch bowls — no canvas alpha (SwiftShader paints transparent MeshBasic maps as solid white)
+  const CRB = new MB(0); CRB.cyl('c', 0.48, 0.04, 0x2a241c, PBR.CONC, 0, 0.01, 0, { seg: 10 }); CRB.cyl('c', 0.28, 0.05, 0x1a1612, PBR.DARKM, 0, 0.015, 0, { seg: 8 });
+  CIN.crater = new THREE.InstancedMesh(CRB.build().c, pbrMaterial(), Math.max(1, craters.length));
+  CIN.crater.receiveShadow = true; CIN.crater.frustumCulled = false; cinPlaceIM(CIN.crater, craters, 0.01); R3.scene.add(CIN.crater);
   const CB = new MB(0); CB.cyl('c', 0.025, 0.12, COL.GUN, PBR.METAL, 0, 0.06, 0, { seg: 6 });
   CIN.casings = new THREE.InstancedMesh(CB.build().c, pbrMaterial(), Math.max(1, casings.length)); CIN.casings.frustumCulled = false; cinPlaceIM(CIN.casings, casings, 0.02); R3.scene.add(CIN.casings);
-  CIN.foam = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.08, 0.35, 6), new THREE.MeshStandardMaterial({ color: 0xe8f4f8, transparent: true, opacity: 0.65, roughness: 0.4, metalness: 0 }), Math.max(1, foam.length));
-  CIN.foam.frustumCulled = false; for (let k = 0; k < foam.length; k++) { const f = foam[k]; _cv.set(f[0], heightAt(f[0], f[1]) - 0.28, f[1]); _ce.set(0, f[2], 0); _cq.setFromEuler(_ce); _cs.set(f[3], f[4], f[5]); CIN.foam.setMatrixAt(k, _cm4.compose(_cv, _cq, _cs)); }
-  CIN.foam.count = foam.length; CIN.foam.instanceMatrix.needsUpdate = true; R3.scene.add(CIN.foam);
+  // shoreline foam lives in the water shader (animated ripples) — skip opaque/alpha disc overlays that flash white on SwiftShader
+  CIN.foam = null;
   cinAtmosBuild(); cinWaterReflectInit();
   cinApplyQuality(R3.q || {});
 }
@@ -83,17 +100,30 @@ function cinWaterReflectInit() {
   mat.uniforms.uRef = { value: null }; mat.uniforms.uRefOn = { value: 0 };
   if (mat.fragmentShader.indexOf('uRef') < 0) {
     mat.fragmentShader = mat.fragmentShader.replace('uniform vec3 uSun', 'uniform sampler2D uRef; uniform float uRefOn; uniform vec3 uSun');
+    mat.fragmentShader = mat.fragmentShader.replace('varying vec3 vW;', 'varying vec3 vW; varying vec4 vRef;');
+    mat.vertexShader = mat.vertexShader.replace('varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
+      'varying vec3 vW; varying vec4 vRef; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; vec4 wp = vec4(w.x, -w.y - 0.6, w.z, 1.0); vRef = projectionMatrix * viewMatrix * wp; gl_Position = projectionMatrix*viewMatrix*w; }');
     mat.fragmentShader = mat.fragmentShader.replace('col = mix(col, sky, fres*0.8);',
       `col = mix(col, sky, fres*0.8);
-        if (uRefOn > 0.5) { vec2 ruv = vec2(vW.x/${MW}.0, 1.0 - vW.z/${MH}.0); vec3 ref = texture2D(uRef, ruv).rgb; col = mix(col, ref, fres * 0.42 * uRefOn); }`);
+        if (uRefOn > 0.5) {
+          vec2 ruv = vRef.xy / max(0.001, vRef.w) * 0.5 + 0.5;
+          ruv += g * 0.018; // ripple distort the reflection
+          vec3 ref = texture2D(uRef, clamp(ruv, 0.002, 0.998)).rgb;
+          col = mix(col, ref, clamp(fres * 0.55 + 0.12, 0.0, 0.85) * uRefOn);
+        }`);
+    mat.needsUpdate = true;
   }
   CIN.refCam = new THREE.PerspectiveCamera(); CIN.refPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.3);
   CIN.refN = new THREE.Vector3(); CIN.refW = new THREE.Vector4(); CIN.refV = new THREE.Vector3(); CIN.refT = new THREE.Vector3(); CIN.refLook = new THREE.Vector3();
   CIN.refPatched = 1;
   cinResize(POST.w || 512, POST.h || 512);
 }
+function cinSoftGL() {
+  try { const s = R3.gpu || ''; return /swiftshader|llvmpipe|software/i.test(s); } catch (e) { return false; }
+}
 function cinWaterReflect(scene, camera) {
-  if (!CIN.reflect || !R3.water || !CIN.refRT || cinLite()) { if (R3.water && R3.water.material.uniforms.uRefOn) R3.water.material.uniforms.uRefOn.value = 0; return; }
+  // SwiftShader/soft GL: planar RT reflections paint solid dark/white quads — skip and keep shader foam/sky fresnel
+  if (!CIN.reflect || !R3.water || !CIN.refRT || cinLite() || cinSoftGL()) { if (R3.water && R3.water.material.uniforms && R3.water.material.uniforms.uRefOn) R3.water.material.uniforms.uRefOn.value = 0; return; }
   CIN._rf = (CIN._rf || 0) + 1;
   if (CIN._rf & 1) { if (R3.water) R3.water.material.uniforms.uRefOn.value = CIN.refRT.texture ? 1 : 0; return; }
   const r = R3.renderer, cam = CIN.refCam, plane = CIN.refPlane, n = CIN.refN.set(0, 1, 0), W = CIN.refW;
@@ -112,7 +142,10 @@ function cinWaterReflect(scene, camera) {
   if (FX.fire) hide.push([FX.fire.mesh, FX.fire.mesh.visible]);
   if (FX.spark) hide.push([FX.spark.mesh, FX.spark.mesh.visible]);
   if (FX.streak) hide.push([FX.streak.mesh, FX.streak.mesh.visible]);
+  if (FX.splash) hide.push([FX.splash.mesh, FX.splash.mesh.visible]);
+  if (FX.ember) hide.push([FX.ember.mesh, FX.ember.mesh.visible]);
   if (CIN.sand) hide.push([CIN.sand, CIN.sand.visible]);
+  if (CIN.weatherSys) hide.push([CIN.weatherSys.mesh, CIN.weatherSys.mesh.visible]);
   if (R3.water) hide.push([R3.water, R3.water.visible]);
   for (const [o, v] of hide) o.visible = false;
   r.clippingPlanes = [plane]; r.localClippingEnabled = true;
@@ -122,11 +155,11 @@ function cinWaterReflect(scene, camera) {
   if (R3.water) { R3.water.visible = true; const u = R3.water.material.uniforms; u.uRef.value = CIN.refRT.texture; u.uRefOn.value = 1; }
 }
 function cinAtmosBuild() {
-  if (CIN.atmos || cinLite()) return;
+  if (CIN.atmos || cinLite() || cinSoftGL()) return; // multiply cloud-shadow plane reads as blotches on software GL
   const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
-  for (let i = 0; i < 55; i++) { const px = Math.random() * S, py = Math.random() * S, r = 18 + Math.random() * 48, g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, 'rgba(0,0,0,.22)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill(); }
+  for (let i = 0; i < 40; i++) { const px = Math.random() * S, py = Math.random() * S, r = 22 + Math.random() * 42, g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, 'rgba(0,0,0,.14)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill(); }
   const ct = new THREE.CanvasTexture(c); ct.wrapS = ct.wrapT = THREE.RepeatWrapping;
-  const mat = new THREE.MeshBasicMaterial({ map: ct, transparent: true, opacity: 0.38, depthWrite: false, blending: THREE.MultiplyBlending, polygonOffset: true, polygonOffsetFactor: -1 });
+  const mat = new THREE.MeshBasicMaterial({ map: ct, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.MultiplyBlending, polygonOffset: true, polygonOffsetFactor: -1 });
   CIN.atmos = new THREE.Mesh(new THREE.PlaneGeometry(MW * 1.35, MH * 1.35).rotateX(-Math.PI / 2), mat);
   CIN.atmos.position.set(MW / 2, 38, MH / 2); CIN.atmos.renderOrder = 3; CIN.atmos.frustumCulled = false; R3.scene.add(CIN.atmos);
   CIN.godRays = []; const gt = typeof glowTex === 'function' ? glowTex() : null;
@@ -145,7 +178,6 @@ function cinAtmosFrame(dt) {
     const s = 0.55 + i * 0.12; m.position.set(cx + sun.x * 8 + i * 3, 16 + sun.y * 14, cz + sun.z * 8 - i * 2);
     m.lookAt(cx + sun.x * 40, 0, cz + sun.z * 40); m.material.opacity = (1 - night) * (0.06 + 0.03 * Math.sin(t * 0.7 + i));
   });
-  if (R3.scene.fog && !cinLite()) R3.scene.fog.density = (G.weather && G.weather.on ? 0.02 : 0.0065) * (R3.qName === 'ultra' ? 1.08 : R3.qName === 'high' ? 1.02 : 0.92);
 }
 function cinTracksInit() {
   if (CIN.trkMesh) return;
@@ -265,6 +297,7 @@ function cinMotionBlurUniforms(dt) {
   if (!CIN.mblur) CIN.camVel.multiplyScalar(0);
 }
 function cinFrame(dt) {
+  cinBoot();
   if (!CIN.on) return;
   cinMotionBlurUniforms(dt);
   cinAtmosFrame(dt);
@@ -284,9 +317,9 @@ function cinResize(w, h) {
   if (R3.water && R3.water.material.uniforms.uRef) R3.water.material.uniforms.uRef.value = CIN.refRT.texture;
 }
 function cinApplyQuality(q) {
-  const lite = cinLite(), hi = R3.qName === 'high' || R3.qName === 'ultra';
+  const lite = cinLite(), hi = R3.qName === 'high' || R3.qName === 'ultra', soft = cinSoftGL();
   CIN.on = !lite && q.cinema !== false;
-  CIN.reflect = CIN.on && hi && q.reflect !== false && !cinSkipTheme();
+  CIN.reflect = CIN.on && hi && q.reflect !== false && !cinSkipTheme() && !soft;
   CIN.mblur = CIN.on && hi && q.mblur !== false;
   CIN.blastLights = CIN.on && !lite && q.blastLights !== false;
   CIN.weather = CIN.on && !lite && q.weather !== false && !cinSkipTheme();
