@@ -62,13 +62,9 @@ async function snap(pg, name, fn) {
     files.push(await snap(pg, 'desktop-close', () => {
       const u = G.ents.find(e => e.team === ME && e.t === 'heavy'); if (!u) return;
       jumpTo(u.x, u.y, true); R3.cam.td = R3.cam.d = 11; R3.cam.x = R3.cam.tx = u.x; R3.cam.y = R3.cam.ty = u.y;
-      for (let f = 0; f < 4; f++) {
-        puff(u.x + rnd(0.3), u.y + rnd(0.3), heightAt(u.x, u.y) + 0.45, 0.25, 1.6, 0.1, 0.85, 0.95);
-        if (typeof cinTrackSpawn === 'function') cinTrackSpawn(u.x - f * 0.18, u.y - f * 0.05, 0.3);
-      }
-      sparks(u.x, u.y, heightAt(u.x, u.y) + 0.4, 6, 2.8);
-      if (typeof cinOilSpawn === 'function') cinOilSpawn(u.x - 0.4, u.y + 0.2, 0.8);
-      updFx(0.04); if (typeof cinFrame === 'function') cinFrame(0.04);
+      // one puff + one tread — keep SwiftShader screenshot fast
+      puff(u.x, u.y, heightAt(u.x, u.y) + 0.45, 0.28, 1.5, 0.1, 0.85, 0.9);
+      if (typeof cinTrackSpawn === 'function') cinTrackSpawn(u.x - 0.3, u.y, 0.3);
     }));
     // force some combat FX
     files.push(await snap(pg, 'desktop-combat', () => {
