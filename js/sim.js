@@ -44,7 +44,7 @@ function newGame(opts) {
   else if (HG) { const pool = { 0: [0, 1, 2, 3, 4, 5, 6, 7], 1: [2, 3, 4, 5, 6, 7, 0, 1] }, taken = new Set(); slots.forEach(sl => { sl.start = (pool[sl.ally ? 1 : 0]).find(k => !taken.has(k)); taken.add(sl.start); }); } // v6.0: Team A takes the valley seats 1-2, Team B the six warlord bases
   else { const taken = new Set(); slots.forEach(sl => { if (sl.start == null || sl.start < 0 || sl.start > 7 || taken.has(sl.start)) sl.start = null; else taken.add(sl.start); });
     slots.forEach(sl => { if (sl.start == null) { sl.start = (slots.length > 6 ? (sl.ally ? [3, 1, 5, 7, 2, 0, 4, 6] : [0, 2, 4, 6, 1, 3, 5, 7]) : (sl.ally ? [3, 1, 5, 2, 0, 4] : [0, 2, 4, 1, 3, 5])).find(k => !taken.has(k)); taken.add(sl.start); } }); }
-  G = { R, opts, r76: opts.r76 !== 0, nt: opts.nt !== 0, m7: opts.m7 === 0 || opts.nt === 0 ? 0 : opts.m7 == null ? 2 : opts.m7 | 0, f79: opts.f79 | 0, /* v7.7.9 AI: warheads fire, smarter recall, France GC fortress (0 = off for old replays) */ f80: opts.f80 | 0, /* v7.8.8 AI: idle air-stack flank strike + Grand Cannon nuke punish (0 = off for old replays) */ f81: opts.f81 | 0, /* v7.9.2 AI: gather the late-game air wing as one package (keep CAP if home is under air threat); bank gas for Titans vs Grand Cannons and push when they weaken */ f82: opts.f82 | 0, f83: opts.f83 | 0, /* v7.9.44 4c-math: Hard silo utility AI (range-aware load, utility targeting, no-deadlock fallback); 0 = off for old replays */ f84: opts.f84 | 0, /* v7.10.0 veterancy + Commander Powers + fire on the move; 0 = off for old replays */ dm: opts.dm | 0, /* v7.9.40 audit fix 6/8: 1 = Razorwheel map + Hard AI use the deterministic dsin/dcos/datan2/dhypot/dpow helpers instead of Math.* (0 = old Math.* path for old replays) */ /* v7.9.25 AI: attack groups score enemy buildings by value (economy first) over distance + tower cover (0 = off for old replays) */ /* level: 1 = v7.6.6 m7 a-d, 2 = + m7e/f + amove resume (v7.6.7), 3 = + m7g (built in v7.6.8 but OFF by default: even vs v7.6.7 in 20 seat games) */ tick: 0, time: 0, ents: [], projs: [], events: [], nid: 1, over: null, bver: 1, blockVer: 0, block: null,
+  G = { R, opts, r76: opts.r76 !== 0, nt: opts.nt !== 0, m7: opts.m7 === 0 || opts.nt === 0 ? 0 : opts.m7 == null ? 2 : opts.m7 | 0, f79: opts.f79 | 0, /* v7.7.9 AI: warheads fire, smarter recall, France GC fortress (0 = off for old replays) */ f80: opts.f80 | 0, /* v7.8.8 AI: idle air-stack flank strike + Grand Cannon nuke punish (0 = off for old replays) */ f81: opts.f81 | 0, /* v7.9.2 AI: gather the late-game air wing as one package (keep CAP if home is under air threat); bank gas for Titans vs Grand Cannons and push when they weaken */ f82: opts.f82 | 0, f83: opts.f83 | 0, /* v7.9.44 4c-math: Hard silo utility AI (range-aware load, utility targeting, no-deadlock fallback); 0 = off for old replays */ f84: opts.f84 | 0, /* v7.10.0 veterancy + Commander Powers + fire on the move; 0 = off for old replays */ f85: opts.f85 | 0, /* v7.11.0 fair Combined-Arms AI doctrine; 0 = off for old replays */ dm: opts.dm | 0, /* v7.9.40 audit fix 6/8: 1 = Razorwheel map + Hard AI use the deterministic dsin/dcos/datan2/dhypot/dpow helpers instead of Math.* (0 = old Math.* path for old replays) */ /* v7.9.25 AI: attack groups score enemy buildings by value (economy first) over distance + tower cover (0 = off for old replays) */ /* level: 1 = v7.6.6 m7 a-d, 2 = + m7e/f + amove resume (v7.6.7), 3 = + m7g (built in v7.6.8 but OFF by default: even vs v7.6.7 in 20 seat games) */ tick: 0, time: 0, ents: [], projs: [], events: [], nid: 1, over: null, bver: 1, blockVer: 0, block: null,
     map: new Uint8Array(MW * MH), ore: new Float32Array(MW * MH), elev: new Float32Array(MW * MH), rich: new Uint8Array(MW * MH), bridge: new Uint8Array(MW * MH), forest: new Uint8Array(MW * MH), lvl: new Float32Array(MW * MH), tier: new Uint8Array(MW * MH), lava: new Uint8Array(MW * MH), ice: new Uint8Array(MW * MH),
     visT: [], seenT: [], zones: [], oreVer: 0, idDirty: true, players: [], hist: [] };
   G.dens = new Uint8Array(MW * MH);
@@ -74,6 +74,7 @@ function newGame(opts) {
   if (HG) { const tb = G.players.filter(P => P.ally === 1 && P.ai), n = tb.length; tb.forEach((P, k) => { P.stagger = Math.round((k * 7 % n) * 50); }); } // v6.0: 0..250 s staggered aggression for the six warlords
   if (typeof aiInit === 'function') G.players.forEach(p => p.ai && !p.horde && aiInit(p));
   if (EN && typeof endlessInit === 'function') endlessInit();
+  if (typeof campaignInit === 'function') campaignInit(); // v7.11.0 Operation Iron Front
   if (HG) G.players.forEach((P, k) => { if (P.aiS) P.aiS.next = k * 0.067; }); // v6.0: phase-shift bot think ticks so 6-8 bots never all re-plan (and re-path) on the same tick
   updFog();
   return G;
@@ -1102,13 +1103,18 @@ function stepGame() {
   if (G.ents.some(e => e.dead)) { const hadB = G.ents.some(e => e.dead && e.kind === 'b'); G.ents = G.ents.filter(e => !e.dead); G.idDirty = true; if (hadB) G.bver++; }
   for (const P of G.players) if (P.ai && !P.horde && typeof aiStep === 'function') { aiThink(P); if (G.f84 && typeof powerAI === 'function') powerAI(P); }
   if (G.end && typeof endlessStep === 'function') endlessStep(); // v7.0 Endless wave director
+  if (G.camp && typeof campaignStep === 'function') campaignStep(); // v7.11.0 campaign objectives
   if (G.tick % 6 === 0) updFog();
   if (G.tick % 15 === 0) {
     const KEY = { hq: 1, cc: 1, barracks: 1, factory: 1, airfield: 1, refinery: 1, tech: 1 };
     for (const P of G.players) if (!P.out && !P.horde && !G.ents.some(e => e.team === P.team && e.kind === 'b' && KEY[e.t])) { P.out = true; G.events.push({ e: 'eliminated', team: P.team }); for (const e of G.ents) if (e.team === P.team && e.kind === 'b') e.hp = 0; }
     const live = new Set(G.players.filter(P => !P.out).map(P => P.ally)), me = G.players[ME] ? G.players[ME].ally : 0;
-    if (live.size <= 1) { G.winAlly = [...live][0]; G.over = G.winAlly === me ? 'victory' : 'defeat'; }
-    else if (!live.has(me) && !(G.watch && !G.replay) && !(typeof NET !== 'undefined' && NET.online)) G.over = 'defeat'; // offline: stop once my side is out (v7.7.8: never while watching a bot game — it runs until one side is left)
+    const campHold = G.camp && !G.camp.done && G.camp.obj && (G.camp.obj.kind === 'holdBasin' || G.camp.obj.kind === 'skyShield');
+    if (!campHold) {
+      if (live.size <= 1) { G.winAlly = [...live][0]; G.over = G.winAlly === me ? 'victory' : 'defeat'; }
+      else if (!live.has(me) && !(G.watch && !G.replay) && !(typeof NET !== 'undefined' && NET.online)) G.over = 'defeat'; // offline: stop once my side is out (v7.7.8: never while watching a bot game — it runs until one side is left)
+    } else if (!live.has(me) && !(G.watch && !G.replay) && !(typeof NET !== 'undefined' && NET.online)) G.over = 'defeat';
+    if (G.over && G.camp && typeof campaignOnOver === 'function') campaignOnOver();
     if (G.tick % 300 === 0) G.hist.push({ t: G.time, p: G.players.map(P => ({ army: G.ents.reduce((a, e) => a + (e.team === P.team && e.kind === 'u' && e.t !== 'harv' ? UT[e.t].cost : 0), 0), mined: P.stats.mined | 0 })) });
   }
 }

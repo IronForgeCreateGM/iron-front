@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src 'self' blob: https://browser.sentry-cdn.com/11.10.0/ https://cdn.jsdelivr.net/npm/posthog-js@1.445.1/ https://us-assets.i.posthog.com https://us.i.posthog.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Iron Front"><meta name="theme-color" content="#0c1420"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png"><link rel="icon" type="image/png" href="icons/icon-192.png">
 <title>Iron Front</title>
-<link rel="stylesheet" href="style.css?v=7.10.0">
+<link rel="stylesheet" href="style.css?v=7.11.0">
 </head><body>
 <!-- v7.9.42 (audit 8/8): slow-connection loading notice: js/loadind.js shows it (html.ifSlow) if the game scripts are still loading after 3 s; html.ifReady at DOMContentLoaded hides it -->
 <div id="loadInd" role="status" aria-live="polite"><span class="ldSpin" aria-hidden="true"></span><span>Loading game… slow connection, hang on</span></div>
@@ -32,13 +32,14 @@
   <div class="tsIn"><div class="tsKick">REAL-TIME STRATEGY</div><h1 class="tsLogo" data-logo>IRON<span>FRONT</span></h1><div class="tsTag">Command · Conquer · Endure</div>
   <div class="tsFlags" id="tsFlags"></div>
   <button id="tsGo" class="tsGo">TAP TO DEPLOY</button><div class="tsKey">or press any key</div></div>
-  <div class="tsFoot"><span>v7.10.0</span><span>NEW: Commander Powers · veteran units · battle music · Quick Battle</span></div></div>
+  <div class="tsFoot"><span>v7.11.0</span><span>NEW: Operation Iron Front campaign · Combined-Arms AI</span></div></div>
 <div id="menu" class="screen"><div class="panel">
-  <h1>IRON<span>FRONT</span></h1><p class="sub">Real-time strategy · v7.10.0</p>
+  <h1>IRON<span>FRONT</span></h1><p class="sub">Real-time strategy · v7.11.0</p>
   <div id="homeBtns">
     <button id="resumeMatchBtn" class="big resume" style="display:none">⏯ Resume match</button>
     <div id="homeCareer" style="display:none"></div>
     <button id="quickBtn" class="big two">⚡ Quick Battle</button>
+    <button id="campBtn" class="big two camp">⚔ Campaign<small>Operation Iron Front</small></button>
     <button id="playBotsBtn" class="big">▶ Play vs Bots</button>
     <button id="playEndlessBtn" class="big endl">♾ Endless</button>
     <button id="playOnlineBtn" class="big alt">🌐 Play Online</button>
@@ -48,8 +49,9 @@
     <div id="mobHint" style="display:none">📱 Touch controls on (landscape recommended) — tap the build cards, drag to pan, pinch to zoom. Switch off below for mouse/keyboard.</div>
     <div id="homeHS"></div>
     <div class="homeSmall"><button id="replayBtn">Replays</button> <button id="lastReplayBtn" style="display:none" title="Last game replay: watch it again">▶ Last game replay</button> <button id="lastReplayDl" style="display:none" title="Download the last game replay (.json)">⬇ Download</button> <button id="mobileBtn">📱 Mobile view: Off</button> <button type="button" class="howtoBtn">❓ How to play</button> <button id="homeSetBtn">Settings</button> <button class="fsBtn" title="Full screen">⛶ Full screen</button><input type="file" id="replayFile" accept=".json,application/json" style="display:none"></div>
-    <details class="howto news"><summary>What's new in 7.10</summary><ul><li><b>Commander Powers</b>: earn ★ by holding oil derricks and destroying enemies, then call artillery, repairs, radar and one power only your country has.</li><li><b>Veterans</b>: units that fight and live rank up three times. Bring them home.</li><li><b>Tanks shoot while driving</b>, vehicles leave wrecks, buildings collapse, and every sound is new. Battle music follows the fight.</li><li><b>Quick Battle, Daily Operation, Rematch</b> and a career rank kept on this device.</li></ul></details>
+    <details class="howto news"><summary>What's new in 7.11</summary><ul><li><b>Operation Iron Front</b>: five handcrafted missions with Bronze / Silver / Gold medals saved on this device.</li><li><b>Combined-Arms AI</b>: Medium, Hard and Brutal bots mix armor + infantry + AA escorts, flank instead of trickle, guard harvesters, and place turrets on exposed expansions — still no resource cheats.</li><li><b>Commander Powers</b>, veterans, Quick Battle and Daily Operation from 7.10 stay.</li></ul></details>
   </div>
+  <div id="campPanel" class="screen nest" style="display:none"><div class="campTop"><button type="button" id="campBack" class="back">← Back</button><h2>Operation Iron Front</h2></div><div id="campList" class="campList"></div><div id="campBrief" class="campBrief"></div></div>
   <div id="setup" style="display:none">
     <div class="setupTop"><button id="backBtn" class="back">← Back</button><span id="setupTitle">Game setup</span><div id="modeTabs"><button data-m="skirmish" class="on">⚔ Skirmish</button><button data-m="endless">♾ Endless</button></div></div>
     <div id="endInfo" style="display:none">Hold the western plateau against an endless Horde. Waves pour in from the east through <b>four mountain passes</b> — wall them, tower them, survive. Every <b>10th wave is a boss</b>: clear it fast and clean for a free elite unit. Solo or co-op with up to 4 (friends or ally bots).</div>
@@ -139,51 +141,52 @@
 </div></div>
 <div id="end" class="screen" style="display:none"><div class="panel"><h1 id="endTitle"></h1><div id="endRun" style="display:none"></div><div id="endSum"></div><div class="endBtns"><button id="rematchBtn" class="big" style="display:none">⟳ Rematch</button><button id="nextBtn" class="big" style="display:none"></button></div><p id="endStats"></p><button id="saveRepBtn">💾 Save replay</button> <button class="quitBtn">Main menu</button></div></div>
 <pre id="err"></pre>
-<script src="js/prodgate.js?v=7.10.0"></script>
-<script src="js/loadind.js?v=7.10.0"></script>
-<script src="js/extlinks.js?v=7.10.0"></script>
-<script src="js/appfeel.js?v=7.10.0"></script>
-<script src="js/motion.js?v=7.10.0"></script>
-<script src="js/teamshape.js?v=7.10.0"></script>
-<script src="js/bgtick.js?v=7.10.0"></script>
-<script src="js/sentry.js?v=7.10.0"></script>
-<script src="js/analytics.js?v=7.10.0"></script>
-<script src="vendor/three.min.js?v=7.10.0"></script>
-<script src="js/data.js?v=7.10.0"></script>
-<script src="js/unlock.js?v=7.10.0"></script>
-<script src="js/sim.js?v=7.10.0"></script>
-<script src="js/ai.js?v=7.10.0"></script>
-<script src="js/endless.js?v=7.10.0"></script>
-<script src="js/net.js?v=7.10.0"></script>
-<script src="js/audio.js?v=7.10.0"></script>
-<script src="js/music.js?v=7.10.0"></script>
-<script src="js/gfx/models.js?v=7.10.0"></script>
-<script src="js/gfx/terrain.js?v=7.10.0"></script>
-<script src="js/gfx/groundtex.js?v=7.10.0"></script>
-<script src="js/gfx/props.js?v=7.10.0"></script>
-<script src="js/gfx/fx.js?v=7.10.0"></script>
-<script src="js/gfx/post.js?v=7.10.0"></script>
-<script src="js/render.js?v=7.10.0"></script>
-<script src="js/gfx/construct.js?v=7.10.0"></script>
-<script src="js/gfx/juice.js?v=7.10.0"></script>
-<script src="js/gfx/flags.js?v=7.10.0"></script>
-<script src="vendor/GLTFLoader.js?v=7.10.0"></script>
-<script src="js/gfx/glb.js?v=7.10.0"></script>
-<script src="js/ui.js?v=7.10.0"></script>
-<script src="js/command.js?v=7.10.0"></script>
-<script src="js/career.js?v=7.10.0"></script>
-<script src="js/net-config.js?v=7.10.0"></script>
+<script src="js/prodgate.js?v=7.11.0"></script>
+<script src="js/loadind.js?v=7.11.0"></script>
+<script src="js/extlinks.js?v=7.11.0"></script>
+<script src="js/appfeel.js?v=7.11.0"></script>
+<script src="js/motion.js?v=7.11.0"></script>
+<script src="js/teamshape.js?v=7.11.0"></script>
+<script src="js/bgtick.js?v=7.11.0"></script>
+<script src="js/sentry.js?v=7.11.0"></script>
+<script src="js/analytics.js?v=7.11.0"></script>
+<script src="vendor/three.min.js?v=7.11.0"></script>
+<script src="js/data.js?v=7.11.0"></script>
+<script src="js/unlock.js?v=7.11.0"></script>
+<script src="js/sim.js?v=7.11.0"></script>
+<script src="js/ai.js?v=7.11.0"></script>
+<script src="js/endless.js?v=7.11.0"></script>
+<script src="js/net.js?v=7.11.0"></script>
+<script src="js/audio.js?v=7.11.0"></script>
+<script src="js/music.js?v=7.11.0"></script>
+<script src="js/gfx/models.js?v=7.11.0"></script>
+<script src="js/gfx/terrain.js?v=7.11.0"></script>
+<script src="js/gfx/groundtex.js?v=7.11.0"></script>
+<script src="js/gfx/props.js?v=7.11.0"></script>
+<script src="js/gfx/fx.js?v=7.11.0"></script>
+<script src="js/gfx/post.js?v=7.11.0"></script>
+<script src="js/render.js?v=7.11.0"></script>
+<script src="js/gfx/construct.js?v=7.11.0"></script>
+<script src="js/gfx/juice.js?v=7.11.0"></script>
+<script src="js/gfx/flags.js?v=7.11.0"></script>
+<script src="vendor/GLTFLoader.js?v=7.11.0"></script>
+<script src="js/gfx/glb.js?v=7.11.0"></script>
+<script src="js/ui.js?v=7.11.0"></script>
+<script src="js/command.js?v=7.11.0"></script>
+<script src="js/career.js?v=7.11.0"></script>
+<script src="js/campaign.js?v=7.11.0"></script>
+<script src="js/net-config.js?v=7.11.0"></script>
 <!-- v7.9.39 (audit 5/8): the Trystero network bundles (vendor/trystero-*.js, ~550 KB) are loaded by js/online.js after the page is up (or at once on Host/Join/?room=), not here -->
-<script src="js/relay.js?v=7.10.0"></script>
-<script src="js/chatsafe.js?v=7.10.0"></script>
-<script src="js/online.js?v=7.10.0"></script>
-<script src="js/quickmatch.js?v=7.10.0"></script>
-<script src="js/main.js?v=7.10.0"></script>
-<script src="js/resume.js?v=7.10.0"></script>
-<script src="js/featured-maps.js?v=7.10.0"></script>
-<script src="js/editor.js?v=7.10.0"></script>
-<script src="js/gpuloss.js?v=7.10.0"></script>
-<script src="js/mobile.js?v=7.10.0"></script>
-<script src="js/fullscreen.js?v=7.10.0"></script>
-<script src="js/howto.js?v=7.10.0"></script>
+<script src="js/relay.js?v=7.11.0"></script>
+<script src="js/chatsafe.js?v=7.11.0"></script>
+<script src="js/online.js?v=7.11.0"></script>
+<script src="js/quickmatch.js?v=7.11.0"></script>
+<script src="js/main.js?v=7.11.0"></script>
+<script src="js/resume.js?v=7.11.0"></script>
+<script src="js/featured-maps.js?v=7.11.0"></script>
+<script src="js/editor.js?v=7.11.0"></script>
+<script src="js/gpuloss.js?v=7.11.0"></script>
+<script src="js/mobile.js?v=7.11.0"></script>
+<script src="js/fullscreen.js?v=7.11.0"></script>
+<script src="js/howto.js?v=7.11.0"></script>
 </body></html>

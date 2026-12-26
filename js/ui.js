@@ -304,7 +304,7 @@ function idleList(kind) {
 }
 function selectIdle(kind) { const l = idleList(kind); if (!l.length) return; setSel(kind === 'harv' ? [l[0]] : l); jumpTo(l[0].x, l[0].y); }
 function uiFrame(dt) {
-  annFrame(dt); tipGuard(); endlessHud(); cmdFrame(dt); musicFrame(dt);
+  annFrame(dt); tipGuard(); endlessHud(); if (typeof CAMP !== 'undefined') CAMP.hudFrame(); cmdFrame(dt); musicFrame(dt);
   const P = G.players[ME], m = UI.mouse, el = R3.renderer.domElement, W_ = el.clientWidth, H_ = el.clientHeight;
   // smooth camera scroll (edge + arrows), speed setting
   // v5.4 WASD camera pan (works in play + spectate; A still arms attack-move on keydown)

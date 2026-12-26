@@ -29,7 +29,7 @@
     if (!A.ready) { if (A.q.length < 20) A.q.push([name, p]); return; }
     try { window.posthog.capture(name, p, beacon ? { transport: 'sendBeacon' } : undefined); } catch (e) {}
   }
-  const DIFF = d => ({ easy: 'Easy', normal: 'Medium', medium: 'Medium', hard: 'Hard', si: 'Hard', si2: 'Hard', chief: 'Hard' })[d] || 'Other';
+  const DIFF = d => ({ easy: 'Easy', normal: 'Medium', medium: 'Medium', hard: 'Hard', si: 'Hard', si2: 'Hard', chief: 'Hard', brutal: 'Brutal' })[d] || 'Other';
   function info() {
     const o = G.opts || {}, cm = o.cmap, P = G.players[typeof ME !== 'undefined' ? ME : 0] || {}, pl = G.players.filter(x => !x.horde);
     const ai = [...new Set(pl.filter(x => x.ai).map(x => DIFF(x.diff)))];
