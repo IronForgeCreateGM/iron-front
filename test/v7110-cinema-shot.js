@@ -60,7 +60,17 @@ async function snap(pg, name, fn) {
     await battle(pg);
     files.push(await snap(pg, 'desktop-battle'));
     files.push(await snap(pg, 'desktop-close', () => {
-      const u = G.ents.find(e => e.team === ME && e.t === 'heavy'); if (u) { jumpTo(u.x, u.y, true); R3.cam.td = R3.cam.d = 14; }
+      const u = G.ents.find(e => e.team === ME && e.t === 'heavy'); if (!u) return;
+      jumpTo(u.x, u.y, true); R3.cam.td = R3.cam.d = 11; R3.cam.x = R3.cam.tx = u.x; R3.cam.y = R3.cam.ty = u.y;
+      // bake damage smoke/sparks + tread scars into the frame
+      for (let f = 0; f < 18; f++) {
+        for (const e of G.ents) if (e.kind === 'u' && e.hp / e.mhp < 0.5 && e.t !== 'rifle') {
+          const rs = R3.rs.get(e.id) || e; puff(rs.x + rnd(0.25), rs.y + rnd(0.25), (rs.z || 0) + 0.4, 0.22, 1.5, 0.1, 0.8, 0.9);
+          if (f % 3 === 0) sparks(rs.x, rs.y, (rs.z || 0) + 0.35, 4, 2.5);
+        }
+        if (typeof cinTrackSpawn === 'function') cinTrackSpawn(u.x - f * 0.12, u.y - f * 0.04, 0.3);
+        if (typeof cinFrame === 'function') cinFrame(0.05); updFx(0.05); r3Render(0.05);
+      }
     }));
     // force some combat FX
     files.push(await snap(pg, 'desktop-combat', () => {
@@ -74,8 +84,11 @@ async function snap(pg, name, fn) {
         explosion3(x, y, z, 1.15 + Math.random() * 0.45); flash(x, y, z + 0.15, 1.5, 1, 0.78, 0.4);
         sparks(x, y, z, 12, 5.5); ring(x, y, 1.6 + Math.random() * 0.6);
         if (typeof cinBlast === 'function') cinBlast(x, y, z, 1.5);
+        if (typeof cinCombatCrater === 'function') cinCombatCrater(x, y, 1.2);
+        if (typeof cinOilSpawn === 'function') cinOilSpawn(x + rnd(0.5), y + rnd(0.5), 1.0);
       }
-      for (let f = 0; f < 5; f++) { R3.cam.tx += 0.25; R3.uTime.value += 0.05; updFx(0.05); if (typeof cinFrame === 'function') cinFrame(0.05); r3Render(0.05); }
+      for (const e of G.ents) if (e.t === 'gunship' && e.hp > 0) { e.hp = e.mhp * 0.3; const rs = R3.rs.get(e.id); if (rs) for (let k = 0; k < 6; k++) puff(rs.x + rnd(0.2), rs.y + rnd(0.2), rs.z + 0.2, 0.25, 1.4, 0.08, 0.85, 0.7); }
+      for (let f = 0; f < 8; f++) { R3.cam.tx += 0.25; R3.uTime.value += 0.05; updFx(0.05); if (typeof cinFrame === 'function') cinFrame(0.05); r3Render(0.05); }
     }));
     // water focus
     files.push(await snap(pg, 'desktop-water', () => {

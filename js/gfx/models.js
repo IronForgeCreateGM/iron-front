@@ -277,7 +277,7 @@ const UNIT_MODELS = {
     for (const x of [-0.5, 0.5]) for (const z of [-0.2, 0.2]) B.cyl('body', 0.04, 0.12, COL.DARK, PBR.DARKM, x, -0.28, z);
     B.cyl('body', 0.05, 0.05, COL.DARK, PBR.DARKM, -0.62, 0.47, 0); for (const r of [0, Math.PI / 2]) B.box('body', 1.2, 0.012, 0.06, COL.GUN, PBR.DARKM, -0.62, 0.48, 0, { bevel: 0, ry: r + 0.4 }); // v6.3: rear rotor blades (was an opaque disc hiding the roof cross)
     B.cyl('rotor', 0.05, 0.05, COL.DARK, PBR.DARKM, 0, 0, 0); B.box('rotor', 1.5, 0.015, 0.08, COL.GUN, PBR.DARKM, 0, 0.02, 0, { bevel: 0 }); B.box('rotor', 0.08, 0.015, 1.5, COL.GUN, PBR.DARKM, 0, 0.02, 0, { bevel: 0 });
-    B.cyl('rotor', 0.78, 0.005, 0x222428, [0.05, 0.55, 0.1], 0, 0.01, 0, { seg: 18 }); // Pass 2: blurred rotor disc
+    B.cyl('rotor', 0.78, 0.007, 0x1a1c20, [0.08, 0.45, 0.28], 0, 0.012, 0, { seg: 18 }); // Pass 2: blurred rotor disc
     // v6.3 Seraph Medevac: white medical side panels with green crosses, belly beam emitter, green nav strobes
     for (const z of [-0.235, 0.235]) { B.box('body', 0.46, 0.26, 0.012, 0xeef2ee, PBR.PAINT, 0.05, 0.02, z, { bevel: 0 }); B.glow('body', 0.3, 0.07, 0.016, COL.GRN, 0.05, 0.02, z * 1.02); B.glow('body', 0.07, 0.2, 0.016, COL.GRN, 0.05, 0.02, z * 1.02); }
     B.box('body', 0.34, 0.012, 0.34, 0xeef2ee, PBR.PAINT, 0.12, 0.215, 0, { bevel: 0 }); B.glow('body', 0.24, 0.016, 0.07, COL.GRN, 0.12, 0.222, 0); B.glow('body', 0.07, 0.016, 0.24, COL.GRN, 0.12, 0.222, 0);
@@ -297,7 +297,7 @@ const UNIT_MODELS = {
     B.cyl('body', 0.05, 0.12, COL.DARK, PBR.DARKM, 0, 0.27, 0);
     B.piv.rotor = [0, 0.34, 0];
     B.cyl('rotor', 0.05, 0.05, COL.DARK, PBR.DARKM, 0, 0, 0); B.box('rotor', 1.9, 0.015, 0.09, COL.GUN, PBR.DARKM, 0, 0.02, 0, { bevel: 0 }); B.box('rotor', 0.09, 0.015, 1.9, COL.GUN, PBR.DARKM, 0, 0.02, 0, { bevel: 0 });
-    B.cyl('rotor', 0.92, 0.006, 0x222428, [0.05, 0.55, 0.12], 0, 0.012, 0, { seg: 20 }); // Pass 2: blurred rotor disc
+    B.cyl('rotor', 0.92, 0.008, 0x1a1c20, [0.08, 0.45, 0.35], 0, 0.014, 0, { seg: 20 }); // Pass 2: blurred rotor disc (soft emissive)
     B.piv.tip = 0.5;
   },
   drone(B) { // v7.0 Iran Shahed-style loitering munition: slim fuselage, clipped delta wing, tip fins, pusher prop, red warhead
