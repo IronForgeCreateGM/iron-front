@@ -44,7 +44,7 @@ async function snap(pg, name, fn) {
   await pg.waitForTimeout(900);
   await pg.evaluate(() => { paused = true; r3Render(0.016); });
   const f = path.join(OUT, `${TAG}-${name}.png`);
-  await pg.screenshot({ path: f, timeout: 120000 });
+  await pg.screenshot({ path: f, timeout: 180000, animations: 'disabled' });
   console.log('wrote', f);
   await pg.evaluate(() => { paused = false; });
   return f;
