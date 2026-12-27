@@ -113,8 +113,13 @@ function hbTrail(e, f) { // recent damage drains behind the bar, so a glance sho
   let h = JC.hb.get(e); const now = R3.time; if (!h) { JC.hb.set(e, h = { f, t: now }); return f; } const dt = Math.min(0.2, now - h.t); h.t = now; if (h.f <= f) h.f = f; else h.f = Math.max(f, h.f - dt * (0.12 + (h.f - f) * 1.6)); return h.f; }
 function drawFx(x, px, py, e) { // status mark over the health bar: shut down / shielded / blitz (shape + colour, so it works without colour vision)
   const t = G.time, s = e.empT > t ? ['⚡', '#8fd0ff'] : e.shT > t ? ['⛨', '#8fd0ff'] : e.hsT > t ? ['»', '#ffc060'] : null; if (!s) return; x.font = 'bold 13px system-ui,sans-serif'; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,.9)'; x.strokeText(s[0], px, py - 5); x.fillStyle = s[1]; x.fillText(s[0], px, py - 5); x.textAlign = 'left'; }
-function drawRank(x, px, py, n) { // gold chevrons, one per rank, dark outline so they read on snow and on fire
-  for (let p = 0; p < 2; p++) { x.strokeStyle = p ? (n > 2 ? '#fff0a8' : '#ffd23d') : 'rgba(0,0,0,.85)'; x.lineWidth = p ? 1.8 : 4; x.beginPath(); for (let i = 0; i < n; i++) { const y = py + 1 - i * 3.6; x.moveTo(px - 3.6, y - 2.4); x.lineTo(px, y + 1); x.lineTo(px + 3.6, y - 2.4); } x.stroke(); } }
+function drawRank(x, px, py, n) { // v7.12.0: Veteran/Elite = gold chevrons; Ace = two chevrons + star (reads on snow and fire)
+  const nCh = Math.min(n, 2);
+  for (let p = 0; p < 2; p++) { x.strokeStyle = p ? (n > 2 ? '#fff6c0' : '#ffd23d') : 'rgba(0,0,0,.9)'; x.lineWidth = p ? 2.2 : 5; x.lineJoin = 'round'; x.beginPath();
+    for (let i = 0; i < nCh; i++) { const y = py + 2 - i * 4.6; x.moveTo(px - 5.2, y - 3.2); x.lineTo(px, y + 1.6); x.lineTo(px + 5.2, y - 3.2); } x.stroke(); }
+  if (n >= 3) { const sy = py - 11, outer = 4.4, inner = 1.8; x.beginPath();
+    for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * Math.PI * 2 / 5, b = a + Math.PI / 5; if (!i) x.moveTo(px + Math.cos(a) * outer, sy + Math.sin(a) * outer); else x.lineTo(px + Math.cos(a) * outer, sy + Math.sin(a) * outer); x.lineTo(px + Math.cos(b) * inner, sy + Math.sin(b) * inner); }
+    x.closePath(); x.lineWidth = 3.6; x.strokeStyle = 'rgba(0,0,0,.9)'; x.stroke(); x.fillStyle = '#fff6c0'; x.fill(); } }
 
 // ---------- victory camera: glide to the last building as it falls, then show the result ----------
 function finaleHold(dt) { // true = keep the end screen back for a moment

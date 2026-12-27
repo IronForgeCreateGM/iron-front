@@ -77,7 +77,8 @@ function buildMarkers() {
   R3.rangeRings = []; for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd060, transparent: true, opacity: 0.55, depthWrite: false, fog: false })); m.visible = false; m.renderOrder = 7; R3.scene.add(m); R3.rangeRings.push(m); }
   R3.markPool = []; for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0x55ff77, transparent: true, depthWrite: false, fog: false })); m.visible = false; m.renderOrder = 7; R3.scene.add(m); R3.markPool.push({ m, t: 0 }); }
 }
-function marker(x, y, attack) { const k = R3.markPool.find(k => k.t <= 0) || R3.markPool[0]; k.t = 0.5; k.m.visible = true; k.m.material.color.set(attack ? 0xff4433 : 0x55ff77); k.m.position.set(x, heightAt(x, y) + 0.1, y); }
+function marker(x, y, attack) { // v7.12.0: attack-move markers linger a touch longer and pulse; move stays a crisp green ring
+  const k = R3.markPool.find(k => k.t <= 0) || R3.markPool[0]; k.t = attack ? 0.85 : 0.55; k.atk = !!attack; k.m.visible = true; k.m.material.color.set(attack ? 0xff5533 : 0x55ff88); k.m.position.set(x, heightAt(x, y) + 0.12, y); k.m.scale.setScalar(attack ? 1.15 : 1); }
 // ---------- unit instancing ----------
 const RVS = { drone: 1.75 }; // v7.6.4 render-only size boost (Iran Shahed drone read too small at RTS zoom); hitbox/footprint (UT.r) unchanged
 function unitIM(t, team) {
@@ -135,7 +136,8 @@ function handleEvents() {
   for (const ev of G.events) {
     switch (ev.e) {
       case 'fire': {
-        const s = ev.src; if (!visibleTo0(s) || !inView(s.x, s.y)) { sfx(ev.w.snd, s.x, s.y); break; }
+        const s = ev.src; const snd = ev.w.type === 'gat' ? 'gat' : ev.w.snd;
+        if (!visibleTo0(s) || !inView(s.x, s.y)) { sfx(snd, s.x, s.y); if ((ev.w.type === 'shell' || ev.w.snd === 'arty') && Math.random() < 0.55) sfx('whistle', s.x + (Math.random() - 0.5) * 4, s.y + (Math.random() - 0.5) * 4); break; }
         const p = barrelTip(s), w = ev.w.type, big = w === 'cannon' || w === 'shell'; if (s.kind === 'b' && s.t === 'gcannon') gcannonBlast(s, p);
         else if (w === 'bolt') { const o = R3.objs.get(s.id); if (o) { o.bk = 1; o.bfT = G.time; } flash(p.x, p.y, p.z, 0.5, 1, 0.9, 0.7); for (let i = 0; i < 5 * FX.mul; i++) puff(p.x - Math.cos(s.tang) * 0.6 + rnd(0.3), p.y - Math.sin(s.tang) * 0.6 + rnd(0.3), p.z, 0.2, 0.9, 0.62, 0.55, 0.45); shake(0.05, s.x, s.y); } // v7.0.2 Ballista release: string snap + dust
         else if (ev.w.big) { flash(p.x, p.y, p.z, 2.0, 1, 0.8, 0.5); for (let i = 0; i < 10 * FX.mul; i++) puff(p.x + rnd(0.5), p.y + rnd(0.5), p.z, 0.5, 2.0, 0.6, 0.55, 0.5); shake(0.15, s.x, s.y); }
@@ -148,12 +150,12 @@ function handleEvents() {
           for (let i = 0; i < 2 * FX.mul; i++) FX.spark.spawn(p.x - Math.cos(s.tang) * 0.45, p.y - Math.sin(s.tang) * 0.45, p.z, sx * (1.2 + Math.random()) + rnd(0.4), sy * (1.2 + Math.random()) + rnd(0.4), 1.2 + Math.random(), 0.7, 0.045, 0.04, 1, 0.75, 0.3, 1, 9, 0);
           if (Math.random() < 0.25 * FX.mul) puff(p.x, p.y, p.z, 0.18, 0.7, 0.6, 0.3, 0.3); }
         if (w === 'rocket') puff(p.x - Math.cos(s.tang) * 0.4, p.y - Math.sin(s.tang) * 0.4, p.z, 0.3, 0.8, 0.6, 0.5, 0.2);
-        sfx(ev.w.snd, s.x, s.y); break;
+        sfx(snd, s.x, s.y); if ((w === 'shell' || ev.w.snd === 'arty') && Math.random() < 0.7) sfx('whistle', s.x + Math.cos(s.tang) * 3, s.y + Math.sin(s.tang) * 3); break;
       }
       case 'hit': {
         if (G.opts.fog && !vis0(idx(Math.floor(ev.x), Math.floor(ev.y)))) break;
         const z = (ev.z || 0) + (ev.z > 1.5 ? heightAt(ev.x, ev.y) * 0.3 : heightAt(ev.x, ev.y));
-        if (ev.kind === 'bullet' || ev.kind === 'gat') { sparks(ev.x, ev.y, z + 0.2, 2, 2); flash(ev.x, ev.y, z + 0.25, 0.18, 1, 0.8, 0.5); }
+        if (ev.kind === 'bullet' || ev.kind === 'gat') { sparks(ev.x, ev.y, z + 0.2, 2, 2); flash(ev.x, ev.y, z + 0.25, 0.18, 1, 0.8, 0.5); if (Math.random() < 0.22) sfx('rico', ev.x, ev.y); }
         else if (ev.kind === 'bolt') { // v7.0.2 Ballista bolt: armour-cracking impact - spray of sparks, iron flash, debris + dust ring, short shake, heavy thunk
           sparks(ev.x, ev.y, z + 0.3, 14, 5); flash(ev.x, ev.y, z + 0.4, 1.3, 1, 0.85, 0.55); flash(ev.x, ev.y, z + 0.3, 0.7, 1, 1, 1);
           { const gz = heightAt(ev.x, ev.y), dc = G.desert ? [0.78, 0.64, 0.46] : [0.5, 0.45, 0.38]; for (let i = 0; i < 12 * FX.mul; i++) { const a = Math.random() * 6.28, v = 1.5 + Math.random() * 2; puff(ev.x + Math.cos(a) * 0.3, ev.y + Math.sin(a) * 0.3, gz + 0.1, 0.25, 0.9 + Math.random() * 0.5, dc[0], dc[1], dc[2]); FX.spark.spawn(ev.x, ev.y, z + 0.3, Math.cos(a) * v, Math.sin(a) * v, 2 + Math.random() * 2, 0.9, 0.06, 0.05, 0.35, 0.3, 0.28, 1, 9, 0); } }
@@ -164,7 +166,7 @@ function handleEvents() {
         else if (ev.kind === 'mega') { explosion3(ev.x, ev.y, z, 2.4); explosion3(ev.x + 0.6, ev.y - 0.4, z, 1.2); for (let i = 0; i < 8 * FX.mul; i++) puff(ev.x + rnd(1.6), ev.y + rnd(1.6), z + 0.3, 0.6, 2.4, 0.2, 0.18, 0.16); flash(ev.x, ev.y, z + 0.6, 2.2, 1, 0.75, 0.4); sfx('boomBig', ev.x, ev.y); shake(0.35, ev.x, ev.y); { const gz = heightAt(ev.x, ev.y), dc = G.desert ? [0.78, 0.64, 0.46] : [0.5, 0.45, 0.38]; for (let i = 0; i < 22 * FX.mul; i++) { const a = Math.random() * 6.28, v = 2.2 + Math.random() * 2.5; FX.smoke.spawn(ev.x + Math.cos(a) * 0.6, ev.y + Math.sin(a) * 0.6, gz + 0.12, Math.cos(a) * v, Math.sin(a) * v, 0.15 + Math.random() * 0.3, 1.6 + Math.random(), 0.35, 1.5, dc[0], dc[1], dc[2], 0.5, 0); } for (let i = 0; i < 10 * FX.mul; i++) FX.spark.spawn(ev.x, ev.y, gz + 0.2, rnd(6), rnd(6), 3 + Math.random() * 4, 0.9, 0.06, 0.04, 0.5, 0.42, 0.32, 1, 9, 0); ring(ev.x, ev.y, 4.2); } }
         else if (ev.kind === 'bomb') { explosion3(ev.x, ev.y, z, 1.4); sfx('boomBig', ev.x, ev.y); shake(0.16, ev.x, ev.y); }
         else if (ev.kind === 'flak') { flash(ev.x, ev.y, z, 0.7, 1, 0.75, 0.4); puff(ev.x, ev.y, z, 0.35, 1.2, 0.18, 0.7, 0.1); sparks(ev.x, ev.y, z, 3, 3); }
-        else { if (ev.kind === 'shell') shake(0.05, ev.x, ev.y); explosion3(ev.x, ev.y, z, ev.kind === 'shell' ? 1.05 : ev.kind === 'cannon' ? 0.5 : 0.45); sfx(ev.kind === 'shell' ? 'boomBig' : 'boom', ev.x, ev.y); }
+        else { if (ev.kind === 'shell') shake(0.05, ev.x, ev.y); if ((ev.kind === 'cannon' || ev.kind === 'marine' || ev.kind === 'cmdo') && Math.random() < 0.2) sfx('rico', ev.x, ev.y); explosion3(ev.x, ev.y, z, ev.kind === 'shell' ? 1.05 : ev.kind === 'cannon' ? 0.5 : 0.45); sfx(ev.kind === 'shell' ? 'boomBig' : 'boom', ev.x, ev.y); }
         break;
       }
       case 'die': {
@@ -183,7 +185,7 @@ function handleEvents() {
       case 'pblast': powerHit(ev); break;
       case 'promote': promoteFx(ev); if (ev.team === ME && ev.l === 3) medal('ace', `Your ${UT[ev.u.t].n} is now an Ace`); break;
       case 'place': clearRubble(ev.b); for (let i = 0; i < 16 * FX.mul; i++) { const a = i / 16 * Math.PI * 2; FX.smoke.spawn(ev.b.x + Math.cos(a) * ev.b.w * 0.5, ev.b.y + Math.sin(a) * ev.b.h * 0.5, 0.2, Math.cos(a) * 1.2, Math.sin(a) * 1.2, 0.3, 1.6, 0.4, 1.4, 0.55, 0.5, 0.42, 0.55, 0); }
-        if (ev.b.team === ME) sfx('place'); break;
+        if (ev.b.team === ME) { sfx('place'); sfx('hum', ev.b.x, ev.b.y); } break;
       case 'heal': if (visibleTo0(ev.src) && inView(ev.x, ev.y)) for (let i = 0; i < 3; i++) FX.spark.spawn(ev.x + rnd(0.3), ev.y + rnd(0.3), heightAt(ev.x, ev.y) + 0.3, 0, 0, 0.8, 0.6, 0.09, 0.03, 0.3, 1, 0.45, 1, 0); break;
       case 'walls': if (ev.team === ME) sfx('place'); break;
       case 'ready': if (ev.team === ME && BT[ev.t].cat === 'def' && !UI.placing && !UI.mode) UI.placing = ev.t;
@@ -223,8 +225,11 @@ function handleEvents() {
   G.events.length = 0;
 }
 function shake(a, x, y) { if (typeof IF_MOTION !== 'undefined' && IF_MOTION.reduced()) return;
-  if (x != null) { const d = Math.hypot(x - R3.cam.x, y - (R3.cam.y - R3.cam.d * 0.18)), k = 1 - d / (R3.cam.d * 0.9 + 6); if (k <= 0) return; a *= Math.min(1, k * 1.4); } // v7.10.0: only blasts near the view shake it (a far-away building used to rock the whole screen)
-  R3.shake = Math.max(R3.shake || 0, a); } // v7.9.30 no camera shake with Reduce Motion
+  // v7.12.0: Settings > Screen shake (0–100%) scales intensity; still distance-capped so far blasts never rock the view
+  const sh = typeof UI !== 'undefined' && UI.set && UI.set.shake != null ? +UI.set.shake : 0.7; if (sh <= 0.01) return; a *= 0.55 + 0.45 * sh;
+  if (x != null) { const d = Math.hypot(x - R3.cam.x, y - (R3.cam.y - R3.cam.d * 0.18)), k = 1 - d / (R3.cam.d * 0.9 + 6); if (k <= 0) return; a *= Math.min(1, k * 1.35); }
+  a = Math.min(a, 0.85); // hard ceiling — never nauseating
+  R3.shake = Math.max(R3.shake || 0, a); }
 // v6.2 SM-3 intercept: a bright interceptor streak climbs from the battery to the threat, then a white-blue burst
 function sm3Streak(bx, by, x, y, z, s) { const h0 = heightAt(bx, by) + 1.4, n = 12; for (let i = 1; i <= n; i++) { const f = i / n, px = bx + (x - bx) * f, py = by + (y - by) * f, pz = h0 + (z - h0) * f + Math.sin(f * Math.PI) * 1.2;
     FX.spark.spawn(px, py, pz, 0, 0, 0, 0.35 + 0.25 * f, 0.3 + 0.12 * f, 0.08, 0.55, 0.9, 1, 1, 0, 0); if (i % 2 === 0) puff(px, py, pz, 0.3, 1.1, 0.95, 0.5, 0.1); }
@@ -299,7 +304,7 @@ function r3Render(dt) {
       if (f < 0.5 && Math.random() < dt * 10 * FX.mul) sparks(e.tx + Math.random() * e.w, e.ty + Math.random() * e.h, 0.85 + Math.random() * 0.4, 4, 2.4);
       if (f < 0.3 && Math.random() < dt * 14 * FX.mul) FX.fire.spawn(e.tx + Math.random() * e.w, e.ty + Math.random() * e.h, 0.7, 0, 0, 1.0, 0.6, 0.3, 0.6, 1, 0.5, 0.15, 0.9, -1);
       if (e.repair && Math.random() < dt * 6) FX.spark.spawn(e.x + rnd(e.w * 0.6), e.y + rnd(e.h * 0.6), 1.2, 0, 0, 1, 0.6, 0.15, 0.08, 0.3, 1, 0.4, 1, 0);
-      if (e.sel || e.id === R3.hoverId) { const im = e.sel ? (e.team === ME ? R3.ringSel : R3.ringEnemy) : R3.ringHover; const i = e.sel ? (e.team === ME ? nSel++ : nEn++) : nHov++; if (i < im.instanceMatrix.count) im.setMatrixAt(i, T.l.compose(T.p.set(e.x, heightAt(e.x, e.y) + 0.2, e.y), T.q.identity(), T.s.set(e.w * 0.78, 1, e.h * 0.78))); }
+      if (e.sel || e.id === R3.hoverId) { const im = e.sel ? (e.team === ME ? R3.ringSel : R3.ringEnemy) : R3.ringHover; const i = e.sel ? (e.team === ME ? nSel++ : nEn++) : nHov++; const pulse = e.sel ? 1 + 0.06 * Math.sin(R3.time * 5.2 + e.id * 0.7) : 1; if (i < im.instanceMatrix.count) im.setMatrixAt(i, T.l.compose(T.p.set(e.x, heightAt(e.x, e.y) + 0.2, e.y), T.q.identity(), T.s.set(e.w * 0.78 * pulse, 1, e.h * 0.78 * pulse))); }
       continue;
     }
     // units
@@ -345,7 +350,9 @@ function r3Render(dt) {
     // contact shadow + rings
     const gz = heightAt(rs.x, rs.y), rr = d.r * (air ? 2.2 : 3.2) * (RVS[e.t] || 1);
     if (nBlob < 800) R3.blob.setMatrixAt(nBlob++, T.l.compose(T.p.set(rs.x, gz + 0.04, rs.y), T.q.identity(), T.s.set(rr, 1, rr)));
-    if (e.sel || e.id === R3.hoverId) { const im = e.sel ? (e.team === ME ? R3.ringSel : R3.ringEnemy) : R3.ringHover; const j = e.sel ? (e.team === ME ? nSel++ : nEn++) : nHov++; const s = d.r * 1.15 + 0.1; if (j < im.instanceMatrix.count) im.setMatrixAt(j, T.l.compose(T.p.set(rs.x, gz + 0.06, rs.y), T.q.identity(), T.s.set(s, 1, s))); }
+    if (e.sel || e.id === R3.hoverId) { const im = e.sel ? (e.team === ME ? R3.ringSel : R3.ringEnemy) : R3.ringHover; const j = e.sel ? (e.team === ME ? nSel++ : nEn++) : nHov++; const pulse = e.sel ? 1 + 0.07 * Math.sin(R3.time * 5.5 + e.id * 0.9) : 1; const s = (d.r * 1.15 + 0.1) * pulse; if (j < im.instanceMatrix.count) im.setMatrixAt(j, T.l.compose(T.p.set(rs.x, gz + 0.06, rs.y), T.q.identity(), T.s.set(s, 1, s))); }
+    // v7.12.0: nearby gunships/medevac add a soft rotor thump to the soundscape (rate-limited in sfx)
+    if ((e.t === 'gunship' || e.t === 'medevac') && e.js !== 'landed' && Math.random() < dt * 2.2) sfx('rotor', rs.x, rs.y);
     // ambient unit fx
     if (e.t === 'harv' && e.hst === 'mine' && Math.random() < dt * 10 * FX.mul) FX.smoke.spawn(rs.x + Math.cos(rs.ang) * 0.7, rs.y + Math.sin(rs.ang) * 0.7, gz + 0.2, rnd(0.5), rnd(0.5), 0.5, 1.2, 0.2, 0.6, 0.55, 0.45, 0.28, 0.5, 0);
     if (d.jet && e.js !== 'landed') {
@@ -384,7 +391,7 @@ function r3Render(dt) {
   for (let i = nRange; i < 6; i++) R3.rangeRings[i].visible = false;
   for (const id of [...R3.objs.keys()]) if (!alive.has(id)) disposeObj(id);
   if (G.tick % 300 === 0) for (const id of [...R3.rs.keys()]) if (!alive.has(id)) R3.rs.delete(id);
-  for (const mk of R3.markPool) if (mk.t > 0) { mk.t -= dt; mk.m.scale.setScalar(0.2 + mk.t * 1.4); mk.m.material.opacity = mk.t * 2; if (mk.t <= 0) mk.m.visible = false; }
+  for (const mk of R3.markPool) if (mk.t > 0) { mk.t -= dt; const life = mk.atk ? 0.85 : 0.55, u = Math.max(0, mk.t / life); mk.m.scale.setScalar((mk.atk ? 0.55 : 0.35) + (1 - u) * (mk.atk ? 1.6 : 1.2)); mk.m.material.opacity = mk.atk ? 0.25 + u * 0.85 : u * 1.6; if (mk.t <= 0) mk.m.visible = false; }
   juiceFrame(dt); updFx(dt); if (G.desert) desertFx(dt);
   if (typeof cinFrame === 'function') cinFrame(dt); // v7.11.0 cinematic layer (tracks, weather, reflect, blast lights) — before post
   updFogTex(dt);
@@ -412,9 +419,10 @@ function updCamera(dt) {
   c.tx = Math.max(3, Math.min(MW - 3, c.tx)); c.ty = Math.max(4, Math.min(MH + 6, c.ty)); c.td = Math.max(7, Math.min((G.spectate || G.watch) ? 110 : 60, c.td)); // v5.4: spectators may zoom far out
   c.x += (c.tx - c.x) * k; c.y += (c.ty - c.y) * k; c.d += (c.td - c.d) * k;
   const pitch = 0.82 + (c.d - 10) / 40 * 0.3; let sx = 0, sz = 0;
-  if (R3.shake > 0) { R3.shake = Math.max(0, R3.shake - dt * (0.45 + R3.shake * 1.6)); const q = R3.shake * 0.34, w = R3.time * 38; sx = q * (Math.sin(w) + 0.6 * Math.sin(w * 1.73 + 2)); sz = q * (Math.sin(w * 1.21 + 1) + 0.6 * Math.sin(w * 2.1)); }
+  if (R3.shake > 0) { R3.shake = Math.max(0, R3.shake - dt * (0.55 + R3.shake * 1.8)); const q = R3.shake * 0.26, w = R3.time * 34; sx = q * (Math.sin(w) + 0.45 * Math.sin(w * 1.73 + 2)); sz = q * (Math.sin(w * 1.21 + 1) + 0.45 * Math.sin(w * 2.1)); }
   R3.camera.position.set(c.x + sx, c.d * Math.sin(pitch), c.y + c.d * Math.cos(pitch) + sz); R3.camera.lookAt(c.x + sx, 0, c.y + sz);
   R3.camera.updateMatrixWorld();
+  if (typeof audioListener === 'function') audioListener();
 }
 function updView() {
   const el = R3.renderer.domElement, W = el.clientWidth, H = el.clientHeight, pts = [[0, 0], [W, 0], [0, H], [W, H]].map(([a, b]) => screenToWorld(a, b)).filter(Boolean);

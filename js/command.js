@@ -36,10 +36,13 @@ function cbNew() { // a new match: buttons for this faction
     b.onmouseleave = () => { hideTip(); UI.tip.style.left = 'auto'; }; el.appendChild(b); }); }
 function cbHud() { // 5 times a second
   if (!cbMine()) { CB.el.style.display = 'none'; const t = document.getElementById('mPowBtn'); if (t) t.style.display = 'none'; return; } const P = G.players[ME], cp = Math.floor(P.cp); let any = 0;
-  const n = document.getElementById('cpN'); if (n) { const t = '★ ' + cp; if (n.textContent !== t) n.textContent = t; document.getElementById('cpF').style.width = P.cp + '%'; }
+  const n = document.getElementById('cpN'); if (n) { const t = '★ ' + cp; if (n.textContent !== t) { n.textContent = t; n.classList.remove('tick'); void n.offsetWidth; n.classList.add('tick'); } const fill = document.getElementById('cpF'); if (fill) fill.style.width = Math.min(100, P.cp) + '%'; }
   CB.el.querySelectorAll('.cpw').forEach(b => { const k = b.dataset.k, p = POWERS[k], why = powerWhy(ME, k), left = Math.max(0, (P.pcd[k] || 0) - G.time), st = !why ? 'rdy' : why === 'cd' ? 'cd' : why === 'cp' ? 'cp' : 'lk'; if (!why && k !== 'scan') any = 1;
     if (st === 'rdy' && b.dataset.st && b.dataset.st !== 'rdy' && p.fac && !CB['rd' + k]) { CB['rd' + k] = 1; announce(`${p.ic} ${p.n} ready`, 'pwr' + k, 60); sfx('ready'); }
-    b.dataset.st = st; b.className = 'cpw' + (p.fac ? ' sig ' : ' ') + st + (UI.mode === 'power' && UI.pw === k ? ' on' : ''); b.querySelector('.cdv').style.height = (left > 0 ? 100 * left / p.cd : why === 'cp' ? 100 * (1 - P.cp / p.cost) : 0) + '%'; const co = b.querySelector('.co'), t = left > 0 ? Math.ceil(left) + 's' : st === 'lk' ? '🔒' : '★' + p.cost; if (co.textContent !== t) co.textContent = t; });
+    b.dataset.st = st; b.className = 'cpw' + (p.fac ? ' sig ' : ' ') + st + (UI.mode === 'power' && UI.pw === k ? ' on' : '');
+    const cd = b.querySelector('.cdv'), want = left > 0 ? 100 * left / p.cd : why === 'cp' ? 100 * (1 - P.cp / p.cost) : 0;
+    if (cd) { const cur = parseFloat(cd.dataset.h || '0'); const next = cur + (want - cur) * 0.35; cd.dataset.h = next; cd.style.height = next + '%'; } // v7.12.0 smooth cooldown fill
+    const co = b.querySelector('.co'), t = left > 0 ? Math.ceil(left) + 's' : st === 'lk' ? '🔒' : '★' + p.cost; if (co.textContent !== t) co.textContent = t; });
   let m = document.getElementById('mPowBtn'); const top = document.getElementById('mTop'); if (!m && top) { m = document.createElement('button'); m.id = 'mPowBtn'; m.className = 'mb'; m.setAttribute('aria-label', 'Commander Powers'); m.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); audioInit(); sfx('click'); cbOpen(); }); top.appendChild(m); }
   if (m) { m.style.display = ''; const t = '★ ' + cp; if (m.textContent !== t) m.textContent = t; m.classList.toggle('hot', !!any && !CB.open); m.classList.toggle('on', CB.open); } }
 function cbAim() { // aim ring under the cursor: gold = ready to call, red = not possible there
