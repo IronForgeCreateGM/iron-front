@@ -110,7 +110,8 @@ function aiStep(P) {
     const pq = c => S.rsSave && P.cr < S.rsSave ? 0 : Math.max(2, Math.ceil(producers(P.team, c) * (doc ? 1.5 : 1)));
     if (P.queues.inf.length < pq('inf')) { const t = pick([['rifle', 2 + ft.inf], ['rocketeer', 1 + ft.armor * 1.5 + ft.air], ['sniper', ft.inf > 3 ? 1 + ft.inf * 0.25 : 0.2], ['kommando', P.gas > 200 ? 1.5 : 0], ['marine', 8 + ft.inf * 0.5 + ft.armor * 0.3 + ft.air * 0.5], ['engineer', myInf > 6 && (cnt.engineer || 0) < 1 + myInf / 12 ? 0.8 : 0]]); if (t) enqueue(P.team, t); }
     if (P.queues.veh.length < pq('veh') && harvs >= Math.min(2, refs * 2)) {
-      const t = pick([['heavy', 5 + ft.armor], ['drone', 2.5 + ft.armor * 0.4 + ft.inf * 0.3 + (S.siege ? 1.5 : 0)], ['raijin', P.gas > 260 ? 2.5 + (S.siege ? 2 : 0) + (P.gas > 1200 ? 3 : 0) : 0], ['titan', P.gas > 300 ? 1.5 + ft.air * 0.3 + (P.gas > 1200 ? 4 : 0) : 0], ['tsar', P.gas > 350 ? 2 + (P.gas > 1200 ? 4 : 0) : 0], ['scout', 1 + ft.inf * 0.5], ['arty', 1 + ft.inf * 0.4 + (S.towerHeavy ? 5 : S.siege ? 3 : 0)], ['aa', ft.air * 2]]);
+      const airThreat = f85On(P) ? Math.max(ft.air, (S.eAir || 0) > 800 ? 2 : 0) : ft.air;
+      const t = pick([['heavy', 5 + ft.armor], ['drone', 2.5 + ft.armor * 0.4 + ft.inf * 0.3 + (S.siege ? 1.5 : 0)], ['raijin', P.gas > 260 ? 2.5 + (S.siege ? 2 : 0) + (P.gas > 1200 ? 3 : 0) : 0], ['titan', P.gas > 300 ? 1.5 + ft.air * 0.3 + (P.gas > 1200 ? 4 : 0) : 0], ['tsar', P.gas > 350 ? 2 + (P.gas > 1200 ? 4 : 0) : 0], ['scout', 1 + ft.inf * 0.5], ['arty', 1 + ft.inf * 0.4 + (S.towerHeavy ? 5 : S.siege ? 3 : 0)], ['aa', airThreat * 2 + (f85On(P) && airThreat ? 2 : 0)]]);
       if (t) enqueue(P.team, t);
     }
     const airN = (cnt.gunship || 0) + (cnt.jet || 0) + (cnt.intercept || 0) + (cnt.bomber || 0);
@@ -150,6 +151,7 @@ function aiStep(P) {
   if (!doc && strikers.length && knownB.length && G.time > D.harassAfter && peaceOver(P) && G.R() < 0.4) { const pri = S.towerHeavy ? ['power', 'refinery', 'factory', 'airfield', 'tech', 'barracks'] : ['refinery', 'power', 'factory', 'airfield', 'tech', 'barracks'], tg = knownB.slice().sort((a, b) => (pri.indexOf(a.t) + 1 || 9) - (pri.indexOf(b.t) + 1 || 9))[0]; if (tg) orderAttack(strikers, tg); }
   if (doc) { airRaidMgr(P, S, D, me, foes, knownB, hq); if (V6 && !SIOFF.wh76) warhead76(P, S, D, me, foes, knownB, intruders); else warheadMgr(P, S, D, me, foes, knownB); }
   macroMgr(P, S, D, cnt, me); harassMgr(P, S, D, me, foes, knownB, home, hq); dropMgr(P, S, D, me, foes, knownB, home, hq); medevacMgr(P, S, D, me, hq); derrickMgr(P, S, D, me, cnt, hq);
+  if (f85On(P)) harvGuard85(P, S, me, foes, home, hq);
   S.doc = doc;
   if (D.si) siExtras(P, S, me, foes, knownB, hq, estart, intruders);
   if (D.chief || D.sys.sim) { if (G.time <= END_T) chiefArmy(P, S, D, me, foes, knownB, home, intruders, hq, estart); keepBusy(P, S, D, me, cnt, hq, intruders); return; }
@@ -159,14 +161,16 @@ function aiStep(P) {
   if (ready.length >= S.wave && !intruders.length && G.time >= D.firstAttack && peaceOver(P) && G.time - S.lastAttack > D.waveGap) {
     if (S.firstAttackT == null) S.firstAttackT = G.time;
     if (D.waveMax < 10) ready.splice(Math.min(ready.length, S.wave + 2));
+    const wave = f85On(P) ? armsWave85(P, S, ready, foes) : ready;
     const tgts = aiFocus(P, knownB);
-    if (!tgts.length) { const h = D.sys.close ? huntTarget(P, S, ready[0], estart) : { x: estart[0], y: estart[1] }; orderMove(ready, h.x, h.y, true); ready.forEach(u => S.attackers.add(u.id)); S.lastAttack = G.time; }
+    if (!tgts.length) { const h = D.sys.close ? huntTarget(P, S, wave[0] || ready[0], estart) : { x: estart[0], y: estart[1] }; orderMove(wave, h.x, h.y, true); wave.forEach(u => S.attackers.add(u.id)); S.lastAttack = G.time; }
     else {
       // prefer production/eco targets; artillery-friendly
       const pref = ['refinery', 'factory', 'power', 'barracks', 'hq'];
       tgts.sort((a, b) => (pref.indexOf(a.t) + 1 || 9) - (pref.indexOf(b.t) + 1 || 9) + (dhypot(a.x - hq.x, a.y - hq.y) - dhypot(b.x - hq.x, b.y - hq.y)) * 0.05);
       const t = tgts[0]; if (!t) return;
-      orderMove(ready, t.x, t.y, true); ready.forEach(u => S.attackers.add(u.id));
+      if (f85On(P) && wave.length >= 8) flankWp85(P, S, wave, hq, t); else orderMove(wave, t.x, t.y, true);
+      wave.forEach(u => S.attackers.add(u.id));
       S.wave = Math.min(D.waveMax, S.wave + D.waveInc); S.lastAttack = G.time;
     }
   }
@@ -436,7 +440,8 @@ function chiefArmy(P, S, D, me, foes, knownB, home, intruders, hq, estart) {
       if (join) { const side = (P.team % 2 ? 1 : -1) * (tp.n % 2 ? 1 : -1), a = tp.a + side * 1.0; const wx = Math.max(3, Math.min(MW - 3, tp.x + dcos(a) * 13)), wy = Math.max(3, Math.min(MH - 3, tp.y + dsin(a) * 13)); const f = nearFree(Math.floor(wx), Math.floor(wy), 6); S.grpWp = { x: f[0] + 0.5, y: f[1] + 0.5, t: G.time + 45 }; tp.n++; }
       else G.tplan[P.ally] = { t: G.time, team: P.team, x: estart[0], y: estart[1], a: datan2(hq.y - estart[1], hq.x - estart[0]), n: 0 }; }
     // multi-prong: a fast flank squad hits a different (soft) target at the same time
-    if (D.sys.prong && S.grp.length >= 12 && knownB.length >= 2) { const fast = S.grp.filter(u => UT[u.t].sp >= 2.2).slice(0, Math.floor(S.grp.length * 0.3)); if (fast.length >= 3) { S.grp = S.grp.filter(u => !fast.includes(u)); S.flank = fast; } }
+    if ((D.sys.prong || f85On(P)) && S.grp.length >= 12 && knownB.length >= 2) { const fast = S.grp.filter(u => UT[u.t].sp >= 2.2).slice(0, Math.floor(S.grp.length * 0.3)); if (fast.length >= 3) { S.grp = S.grp.filter(u => !fast.includes(u)); S.flank = fast; } }
+    if (f85On(P) && S.grp.length) armsEscort85(P, S, foes);
   }
   // v5.4 close-out: late game allied mass push on the weakest surviving enemy
   if (S.doc && !V && G.time > 900 && !S.grp.length && !intruders.length && peaceOver(P) && idle.length >= 8 && G.time > (S.closeT || 0)) {
@@ -707,6 +712,8 @@ function defenseMgr(P, S, D, me, cnt, hq) {
   // flak over the core (power/production) against air raids
   const core = me.filter(e => e.t === 'power' || e.t === 'factory' || e.t === 'refinery'); const coreAA = myD.filter(d => d.t === 'aagun' && dhypot(d.x - hq.x, d.y - hq.y) < 9).length;
   if (!capped && tier >= 2 && coreAA < (V ? (S.eAir > 1500 ? Math.min(3, Math.ceil(S.eAir / 3000)) : 0) : tier >= 4 ? 3 : tier >= 3 ? 2 : 1) && core.length && avail(P.team, 'aagun')) { const c = core[(G.tick >> 4) % core.length]; S.defAt = { x: c.x, y: c.y }; S.defAtT = G.time; enqueue(P.team, 'aagun'); return; }
+  // v7.11.0 f85: turrets toward the threat at exposed expansions (CC far from HQ with little local cover)
+  if (f85On(P) && !capped && tier >= 2 && P.cr > 400 && avail(P.team, 'turret') && expandTurret85(P, S, me, myD, hq)) return;
   // upgrades once the plan is met
   if (P.cr > 2000) { const t = myD.find(b => UPG[b.t] && (b.lvl || 1) < 3 && b.upT == null); if (t) upgradeB(t); }
 }
@@ -1488,7 +1495,7 @@ function ref8Ok(t, x, y, d, g, RL) {
   return true; }
 // ===== v7.10.0 (replay flag f84): bots use Commander Powers. Same Command Points, prices, cooldowns and sight rules as a player (usePower checks them all);
 // a bot only looks at what its own side can see. Easy never calls strikes: it only patches up its own troops, late. Medium waits, needs a juicier target and leaves gaps.
-const PW84 = { easy: { after: 720, gap: 120, off: 0, min: 1e9, fix: 2600 }, normal: { after: 330, gap: 70, off: 1, min: 3600, fix: 2200 }, hard: { after: 0, gap: 14, off: 1, min: 2400, fix: 1600 } };
+const PW84 = { easy: { after: 720, gap: 120, off: 0, min: 1e9, fix: 2600 }, normal: { after: 330, gap: 70, off: 1, min: 3600, fix: 2200 }, hard: { after: 0, gap: 14, off: 1, min: 2400, fix: 1600 }, si: { after: 0, gap: 14, off: 1, min: 2400, fix: 1600 }, si2: { after: 0, gap: 14, off: 1, min: 2400, fix: 1600 }, brutal: { after: 0, gap: 10, off: 1, min: 1800, fix: 1200 } };
 const pw84Of = P => PW84[P.diff] || PW84.hard;
 function hot84(list, r, val) { // best circle of radius r centred on one of the entities: { x, y, v } (at most 28 centres tried, spread over the list)
   let best = null; const step = Math.max(1, Math.ceil(list.length / 28)), V = list.map(val);
@@ -1513,4 +1520,67 @@ function powerAI(P) {
   if (K.off && can('barr') && (P.cp >= sig.cost || G.time < (P.pcd[P.fac] || 0) - 25 || !hasBuilt(T, sig.req))) { const h = hot84(foes, POWERS.barr.r, e => e.kind === 'b' ? BT[e.t].cost * 0.5 : UT[e.t].cost * (e.hp / e.mhp)); if (h && h.v > K.min * 0.9 && go('barr', h)) return; }
   // 4) points about to overflow: look at a remembered enemy building (or start position) so the next strike has a target
   if (K.off && P.cp > 88 && can('scan') && !foes.length) { const kb = [...S.known.values()].filter(b => b.hp > 0), st = G.starts[(G.players[S.eTeam] || G.players[0]).start], q = kb.length ? kb[(G.R() * kb.length) | 0] : { x: st[0], y: st[1] }; go('scan', q); }
+}
+
+// ===== v7.11.0 (replay flag f85): fair Combined-Arms doctrine =====
+// No resource/damage cheats. Medium/Hard/Brutal only (gated by G.f85). Easy power rules unchanged (Field Repair after 12 min).
+const f85On = P => !!G.f85 && !SIOFF.f85 && !(P && P.f85Off) && P && P.diff !== 'easy';
+function armsWave85(P, S, ready, foes) {
+  // Prefer a mixed pack (armor + infantry + AA when the enemy fields air) instead of a mono trickle.
+  const airThreat = foes.some(f => f.kind === 'u' && UT[f.t] && UT[f.t].armor === 'air') || (S.eAir || 0) > 600;
+  const armor = ready.filter(u => UT[u.t].armor === 'heavy' || u.t === 'arty' || u.t === 'scout');
+  const inf = ready.filter(u => UT[u.t].armor === 'inf');
+  const aa = ready.filter(u => u.t === 'aa' || u.t === 'rocketeer' || u.t === 'intercept' || u.t === 'marine');
+  const rest = ready.filter(u => !armor.includes(u) && !inf.includes(u) && !aa.includes(u));
+  const n = Math.min(ready.length, Math.max(S.wave, 6));
+  const out = [];
+  const take = (arr, k) => { for (const u of arr) { if (out.length >= n) break; if (!out.includes(u) && k-- > 0) out.push(u); } };
+  take(armor, Math.max(2, (n * 0.4) | 0)); take(inf, Math.max(2, (n * 0.35) | 0));
+  if (airThreat) take(aa, Math.max(1, (n * 0.2) | 0));
+  take(rest, n); take(ready, n);
+  return out.length ? out : ready.slice(0, n);
+}
+function flankWp85(P, S, wave, hq, t) {
+  // Side-step waypoint: perpendicular offset from the direct HQ->target line (deterministic side from team id).
+  const dx = t.x - hq.x, dy = t.y - hq.y, L = Math.max(1, dhypot(dx, dy)), side = (P.team & 1) ? 1 : -1;
+  const wx = Math.max(2, Math.min(MW - 2, hq.x + dx * 0.55 - dy / L * 11 * side));
+  const wy = Math.max(2, Math.min(MH - 2, hq.y + dy * 0.55 + dx / L * 11 * side));
+  const f = nearFree(Math.floor(wx), Math.floor(wy), 6);
+  S.grpWp = { x: f[0] + 0.5, y: f[1] + 0.5, t: G.time + 28 };
+  orderMove(wave, S.grpWp.x, S.grpWp.y, true);
+}
+function armsEscort85(P, S, foes) {
+  // Peel AA / rocketeers onto the main attack group when enemy air is visible.
+  if (!S.grp || !S.grp.length || G.time < (S.esc85T || 0)) return; S.esc85T = G.time + 5;
+  const air = foes.filter(f => f.kind === 'u' && UT[f.t] && UT[f.t].armor === 'air' && f.hp > 0);
+  if (!air.length && (S.eAir || 0) < 900) return;
+  const c = S.grp[0], home = G.ents.filter(e => e.team === P.team && e.kind === 'u' && e.hp > 0 && !S.grp.includes(e) && (e.t === 'aa' || e.t === 'intercept' || e.t === 'rocketeer'));
+  const escort = home.filter(u => dhypot(u.x - c.x, u.y - c.y) < 28).slice(0, 4);
+  if (escort.length) { orderMove(escort, c.x, c.y, true); escort.forEach(u => { S.grp.push(u); S.attackers.add(u.id); }); }
+}
+function harvGuard85(P, S, me, foes, home, hq) {
+  if (G.time < (S.hg85T || 0)) return; S.hg85T = G.time + 2.5;
+  const harvs = me.filter(e => e.t === 'harv' && e.hp > 0);
+  if (!harvs.length) return;
+  let threat = null, bd = 1e9;
+  for (const h of harvs) for (const f of foes) if (f.kind === 'u' && UT[f.t] && UT[f.t].wpn && f.t !== 'harv' && !isAir(f)) { const d = dhypot(f.x - h.x, f.y - h.y); if (d < 9 && d < bd) { bd = d; threat = f; } }
+  if (!threat) return;
+  const guards = home.filter(u => u.t !== 'harv' && !UT[u.t].jet && UT[u.t].wpn && !S.attackers.has(u.id) && dhypot(u.x - threat.x, u.y - threat.y) < 22)
+    .sort((a, b) => dhypot(a.x - threat.x, a.y - threat.y) - dhypot(b.x - threat.x, b.y - threat.y) || a.id - b.id).slice(0, 4);
+  if (guards.length) orderMove(guards, threat.x, threat.y, true);
+}
+function expandTurret85(P, S, me, myD, hq) {
+  if (!avail(P.team, 'turret') || P.queues.def.length || P.ready.def) return false;
+  const ccs = me.filter(e => e.t === 'cc' && e.hp > 0 && !e.con && dhypot(e.x - hq.x, e.y - hq.y) > 14)
+    .sort((a, b) => a.id - b.id);
+  for (const c of ccs) {
+    const local = myD.filter(d => (d.t === 'turret' || d.t === 'aagun') && dhypot(d.x - c.x, d.y - c.y) < 10).length;
+    if (local >= 2) continue;
+    let es = null, bd = 1e9; for (const Q of G.players) if (foe(Q.team, P.team) && !Q.out) { const st = G.starts[Q.start], d = dhypot(st[0] - c.x, st[1] - c.y); if (d < bd) { bd = d; es = st; } }
+    const ux = es ? (es[0] - c.x) / Math.max(1, bd) : 0, uy = es ? (es[1] - c.y) / Math.max(1, bd) : 1;
+    const t = local === 0 || !avail(P.team, 'aagun') ? 'turret' : 'aagun';
+    if (!avail(P.team, t)) continue;
+    S.defAt = { x: c.x + ux * 5, y: c.y + uy * 5 }; S.defAtT = G.time; enqueue(P.team, t); return true;
+  }
+  return false;
 }

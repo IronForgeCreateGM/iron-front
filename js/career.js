@@ -5,7 +5,7 @@ const CAREER = (() => {
   const K = 'ifCareer', RM = 'ifRematch', get = (s, k) => { try { return JSON.parse(s.getItem(k) || 'null'); } catch (e) { return null; } }, put = (s, k, v) => { try { s.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const num = (v, d) => typeof v === 'number' && isFinite(v) && v >= 0 ? v : d || 0;
   const RANKS = ['Recruit', 'Private', 'Corporal', 'Sergeant', 'Lieutenant', 'Captain', 'Major', 'Colonel', 'Brigadier', 'General', 'Iron Marshal'], NEED = [0, 150, 400, 800, 1400, 2200, 3300, 4800, 6800, 9500, 13000];
-  const DF = { easy: ['Easy', 0.6], normal: ['Medium', 1], hard: ['Hard', 1.7], chief: ['Hard', 1.7], si: ['Hard', 1.7], si2: ['Hard', 1.7] }, LV = ['easy', 'normal', 'si'];
+  const DF = { easy: ['Easy', 0.6], normal: ['Medium', 1], hard: ['Hard', 1.7], chief: ['Hard', 1.7], si: ['Hard', 1.7], si2: ['Hard', 1.7], brutal: ['Brutal', 2.1], h_turtle: ['Hard', 1.5] }, LV = ['easy', 'normal', 'si'];
   const MAPS = ['classic', 'frost', 'volcano', 'razorwheel', 'portbastion', 'ironridge', 'blackout'], MN = { classic: 'Iron Crossroads', frost: 'Frostline Pass', volcano: 'Volcano Crown', razorwheel: 'Razorwheel', portbastion: 'Port Bastion', ironridge: 'Iron Ridge', blackout: 'Blackout Foundry' };
   function data() { const d = get(localStorage, K) || {}; return { v: 1, xp: num(d.xp), games: num(d.games), wins: num(d.wins), streak: num(d.streak), best: num(d.best), fac: d.fac && typeof d.fac === 'object' ? d.fac : {}, medals: d.medals && typeof d.medals === 'object' ? d.medals : {}, lv: Math.min(2, num(d.lv)), daily: typeof d.daily === 'string' ? d.daily : '', dstreak: num(d.dstreak) }; }
   const rankOf = xp => { let i = 0; while (i < NEED.length - 1 && xp >= NEED[i + 1]) i++; return i; };
@@ -18,7 +18,8 @@ const CAREER = (() => {
   function finish() {
     if (G.career || !counts()) return G.career || null; const P = G.players[ME], d = data(), win = G.over === 'victory', L = foes(), top = L.reduce((a, Q) => Math.max(a, (DF[Q.diff] || DF.normal)[1]), 0) || 1, before = rankOf(d.xp);
     const md = {}; for (const k of CB.medals) { md[k] = (md[k] || 0) + 1; d.medals[k] = num(d.medals[k]) + 1; }
-    const mins = Math.min(30, G.time / 60), xp = Math.round((G.end ? 12 * G.end.wave + 10 : (win ? 110 : 35) * top * (1 + 0.15 * Math.max(0, L.length - 1)) + mins * 3) + CB.medals.length * 8);
+    const campBonus = G.camp && win ? ({ gold: 80, silver: 50, bronze: 30 }[G.camp.medal] || 40) : 0;
+    const mins = Math.min(30, G.time / 60), xp = Math.round((G.end ? 12 * G.end.wave + 10 : (win ? 110 : 35) * top * (1 + 0.15 * Math.max(0, L.length - 1)) + mins * 3) + CB.medals.length * 8 + campBonus);
     d.xp += xp; d.games++; if (!G.end) { if (win) { d.wins++; d.streak++; d.best = Math.max(d.best, d.streak); } else d.streak = 0; const f = d.fac[P.fac] || (d.fac[P.fac] = { g: 0, w: 0 }); f.g = num(f.g) + 1; f.w = num(f.w) + (win ? 1 : 0);
       if (win) { const i = top >= 1.7 ? 2 : top >= 1 ? 1 : 0; d.lv = Math.max(d.lv, Math.min(2, i + 1)); } }
     const dy = G.opts.daily; let daily = false; if (dy && win && d.daily !== dy) { d.dstreak = d.daily && dayN(dy) - dayN(d.daily) === 1 ? d.dstreak + 1 : 1; d.daily = dy; d.xp += 100; daily = true; }

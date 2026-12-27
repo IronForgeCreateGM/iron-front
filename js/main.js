@@ -48,11 +48,11 @@ addEventListener('visibilitychange', () => { if (document.visibilityState === 'v
 const MENU = { fac: 'usa', aiFac: 'rand' };
 // v7.3: three player-facing difficulties. Easy = 'easy', Medium = 'normal', Hard = the 'si' profile (the internal Chief SI benchmark bot).
 // Old options (lobby rows, presets, URLs, Endless/online backfill) map to the nearest: hard/chief/si -> Hard. Replays keep their recorded profiles.
-const DIFF_MAP = { easy: 'easy', normal: 'normal', medium: 'normal', hard: 'si', chief: 'si', si: 'si' };
+const DIFF_MAP = { easy: 'easy', normal: 'normal', medium: 'normal', hard: 'si', chief: 'si', si: 'si', si2: 'si2', brutal: 'brutal' };
 const normDiff = d => DIFF_MAP[d] || d;
 const liveDiff = d => d === 'si' ? 'si2' : d; // v7.6.1: lobby 'Hard AI' runs the 'si2' brain (SC2-style managers; beat the v7.6.0 'si' 5-1 in the release bench). Replays keep their recorded diff
-const DIFF_NAME = d => ({ si: 'Hard AI', si2: 'Hard AI', chief: 'Hard AI', easy: 'Easy AI', normal: 'Medium AI', hard: 'Hard AI' })[d] || d;
-const SLOT_TYPES = { off: 'Closed', human: 'You', remote: 'Human (remote)', easy: 'Easy AI', normal: 'Medium AI', si: 'Hard AI' };
+const DIFF_NAME = d => ({ si: 'Hard AI', si2: 'Hard AI', chief: 'Hard AI', brutal: 'Brutal AI', easy: 'Easy AI', normal: 'Medium AI', hard: 'Hard AI', h_turtle: 'Turtle AI' })[d] || d;
+const SLOT_TYPES = { off: 'Closed', human: 'You', remote: 'Human (remote)', easy: 'Easy AI', normal: 'Medium AI', si: 'Hard AI', brutal: 'Brutal AI', h_turtle: 'Turtle AI', si2: 'Hard AI' };
 // v7.5.1: presets alternate A/B so each row sits on its team's side (lobby row N = map spot N; odd spots west, even spots east)
 const PRESETS = {
   duel:   { n: '1v1', slots: [['human', 'A'], ['normal', 'B']] },
@@ -110,7 +110,7 @@ function startGame(diff, opts) {
   seatFix(slots, map0, opts.cmap && opts.cmap.starts ? opts.cmap.starts.length : undefined);
   if (QS.get('fac')) slots[0].fac = QS.get('fac'); if (QS.get('aifac') && slots[1]) slots[1].fac = QS.get('aifac');
   ME = opts.me != null ? opts.me : Math.max(0, slots.findIndex(s => s.local));
-  newGame({ diff, fog: opts.fog !== false, seed: opts.seed != null ? opts.seed : opts.replay ? undefined : ((Math.random() * 1e9) | 0) || 1, r76: opts.r76 != null ? opts.r76 : 1, nt: opts.nt != null ? opts.nt : 1, m7: opts.m7 != null ? opts.m7 : 2, f79: opts.f79 != null ? opts.f79 : 1, f80: opts.f80 != null ? opts.f80 : 1, f81: opts.f81 != null ? opts.f81 : 1, f82: opts.f82 != null ? opts.f82 : 1, f83: opts.f83 != null ? opts.f83 : 1, f84: opts.f84 != null ? opts.f84 : 1, f85: opts.f85 != null ? opts.f85 : 1, dm: opts.dm != null ? opts.dm : 1, slots, mode: opts.mode || QS.get('mode') || undefined, map: opts.map || QS.get('map') || 'classic', cmap: opts.cmap, peace: opts.peace != null ? opts.peace : QS.get('peace') != null ? +QS.get('peace') : 180, daily: opts.daily });
+  newGame({ diff, fog: opts.fog !== false, seed: opts.seed != null ? opts.seed : opts.replay ? undefined : ((Math.random() * 1e9) | 0) || 1, r76: opts.r76 != null ? opts.r76 : 1, nt: opts.nt != null ? opts.nt : 1, m7: opts.m7 != null ? opts.m7 : 2, f79: opts.f79 != null ? opts.f79 : 1, f80: opts.f80 != null ? opts.f80 : 1, f81: opts.f81 != null ? opts.f81 : 1, f82: opts.f82 != null ? opts.f82 : 1, f83: opts.f83 != null ? opts.f83 : 1, f84: opts.f84 != null ? opts.f84 : 1, f85: opts.f85 != null ? opts.f85 : 1, dm: opts.dm != null ? opts.dm : 1, slots, mode: opts.mode || QS.get('mode') || undefined, map: opts.map || QS.get('map') || 'classic', cmap: opts.cmap, peace: opts.peace != null ? opts.peace : QS.get('peace') != null ? +QS.get('peace') : 180, daily: opts.daily, campaign: opts.campaign });
   if (QS.get('dbg')) setTimeout(() => document.title = 'DBG map=' + G.mapName + ' np=' + G.players.length + ' t=' + (G.time | 0) + ' starts=' + G.players.map(P => P.start).join(''), 500);
   G.vis = G.visT[ME]; G.seen = G.seenT[ME];
   G.players.forEach((P, i) => P.name = (G.opts.slots[i] || {}).name || (P.ai ? DIFF_NAME(P.diff) : 'You'));
@@ -172,12 +172,16 @@ function frameBody(t, once) {
   if (G.over && !UI.endShown && !finaleHold(dt)) { UI.endShown = true; const P = G.players[ME];
     try { window.IF_AN && IF_AN.gameEnd(); } catch (e) {} // v7.7.4: anonymous analytics
     document.getElementById('end').style.display = 'flex';
-    document.getElementById('endTitle').textContent = G.end && !G.watch ? `GAME OVER — WAVE ${G.end.wave}` : G.watch ? watchWinTitle() + ` · ${(G.time / 60).toFixed(1)} min` : G.over === 'victory' ? 'VICTORY' : 'DEFEAT';
-    document.getElementById('endTitle').className = G.over + (G.end && !G.watch ? ' endl' : '');
+    document.getElementById('endTitle').textContent = G.end && !G.watch ? `GAME OVER — WAVE ${G.end.wave}` : G.camp && !G.watch ? ((G.over === 'victory' ? 'MISSION COMPLETE' : 'MISSION FAILED') + ` · ${G.camp.title}`) : G.watch ? watchWinTitle() + ` · ${(G.time / 60).toFixed(1)} min` : G.over === 'victory' ? 'VICTORY' : 'DEFEAT';
+    document.getElementById('endTitle').className = G.over + (G.end && !G.watch ? ' endl' : '') + (G.camp && !G.watch ? ' camp' : '');
     try { const rs = replayFile(); if (rs) localStorage.setItem('ifLastReplay', rs); } catch (e) {}
     if (typeof IF_RESUME !== 'undefined') IF_RESUME.clear(); // v7.9.34: a finished match is not offered again
     endlessEndScreen();
-    try { document.getElementById('endSum').innerHTML = CAREER.endHTML(); CAREER.endButtons(); } catch (e) { safeErr('career', e); } // v7.10.0 js/career.js
+    try {
+      const sum = document.getElementById('endSum');
+      sum.innerHTML = (G.camp && typeof CAMP !== 'undefined' ? CAMP.endHTML() : '') + CAREER.endHTML();
+      if (G.camp && typeof CAMP !== 'undefined') CAMP.endButtons(); else CAREER.endButtons();
+    } catch (e) { safeErr('career', e); } // v7.10.0 js/career.js + v7.11.0 campaign
     document.getElementById('endStats').innerHTML = endStatsHTML(); drawEndGraph(); sfx(G.over === 'victory' ? 'victory' : 'defeat'); wlRelease(); }
 }
 // v7.0.3 error recovery: a thrown frame must never stop the game loop. Errors are logged (first few with stacks) and counted;
@@ -636,6 +640,8 @@ window.addEventListener('load', () => {
   homeRecords();
   if ($$('playOnlineBtn')) $$('playOnlineBtn').onclick = () => { audioInit && audioInit(); homeShow('online'); };
   if ($$('backBtn')) $$('backBtn').onclick = () => homeShow(null);
+  if ($$('campBack')) $$('campBack').onclick = () => { if (typeof CAMP !== 'undefined') CAMP.hide(); };
+  if (typeof CAMP !== 'undefined') CAMP.home();
   if ($$('mapSel')) $$('mapSel').addEventListener('change', () => {
     if (typeof cmSelChanged === 'function') cmSelChanged();
     const mv = $$('mapSel').value;

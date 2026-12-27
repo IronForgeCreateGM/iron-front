@@ -483,10 +483,25 @@ body.mobile #coach{left:calc(max(6px,env(safe-area-inset-left)) + 156px);bottom:
 /* home */
 #homeBtns .big.two{display:flex;flex-direction:column;align-items:center;gap:1px;padding:9px 16px;line-height:1.2}#homeBtns .big small{font-size:12px;letter-spacing:.02em;font-weight:400;opacity:1;color:#eef5ff}
 #quickBtn{background:linear-gradient(#94600f,#6b3f07)!important;border-color:#ffd27a!important}#homeBtns .big.day{background:linear-gradient(#3b4e6c,#26354c)}
+#campBtn{background:linear-gradient(#5a2e12,#3e1e0c)!important;border-color:#e0a060!important}
 #homeCareer{display:flex;align-items:center;gap:12px;justify-content:center;font-size:13px;color:#d3deea;flex-wrap:wrap}#homeCareer b{color:#ffd84a;letter-spacing:.05em}#homeCareer .eBar{width:120px}
+/* v7.11.0 Operation Iron Front campaign */
+#campPanel{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:16px 12px 28px;overflow:auto;background:radial-gradient(ellipse at 50% 0%,#1a2434 0%,#0c1420 55%,#080e16 100%);-webkit-overflow-scrolling:touch}
+#campPanel .campTop{display:flex;align-items:center;gap:14px;width:min(720px,100%);margin-bottom:10px;flex-shrink:0}#campPanel .campTop h2{margin:0;font-size:20px;letter-spacing:.08em;color:#ffd84a}
+.campList{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;width:min(720px,100%);margin-bottom:12px;flex-shrink:0}
+.campCard{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:8px;border:1px solid #4a5a70;background:linear-gradient(#1a2636,#121a26);color:#e8eef6;cursor:pointer;text-align:left}
+.campCard b{font-size:14px}.campCard small{opacity:.75;font-size:11px}.campCard .cm{font-size:18px}
+.campCard.on{border-color:#ffd84a;box-shadow:0 0 0 1px #ffd84a44}.campCard.done{border-color:#8a7a40}.campCard.lock{opacity:.45;cursor:not-allowed}
+.campBrief{width:min(720px,100%);padding:16px 18px;border-radius:10px;border:1px solid #3a4a5e;background:rgba(12,18,28,.85);color:#e6edf5}
+.campBrief h2{margin:0 0 8px;color:#ffd84a;letter-spacing:.06em}.campLines{line-height:1.45;margin:0 0 10px}.campObj{font-size:13px;color:#c5d0dc;margin:0 0 8px}.campMed{font-size:12.5px;color:#b8c4d0;margin:0 0 14px}
+#campGo{width:100%;max-width:320px}
+#campHud{position:absolute;left:12px;top:48px;z-index:3;padding:6px 12px;border-radius:8px;background:rgba(10,16,24,.82);border:1px solid #6a5a30;color:#f0e6c8;font-size:12.5px;pointer-events:none;max-width:min(360px,70vw)}
+#campHud b{color:#ffd84a;margin-right:8px}#campHud span{opacity:.9}
+body.mobile #campHud{top:calc(max(4px,env(safe-area-inset-top)) + 40px);left:8px;font-size:11.5px;max-width:55vw}
+.campEnd{margin:8px 0 4px;text-align:center}#endTitle.camp.victory{color:#ffd84a}
 .eBar{height:8px;border-radius:4px;background:#22303f;overflow:hidden}.eBar i{display:block;height:100%;background:linear-gradient(90deg,#c08a1a,#ffd84a)}
 .news{max-width:560px;margin:10px auto 0}.news ul{margin:6px 0 0;padding-left:18px;line-height:1.5;color:#c3d0de}.news b{color:#ffdf80}
-@media (min-width:760px){#homeBtns{display:grid;grid-template-columns:repeat(2,300px);justify-content:center;column-gap:16px}#homeBtns>#homeCareer,#homeBtns>#resumeMatchBtn,#homeBtns>#homeHS,#homeBtns>.homeSmall,#homeBtns>.news,#homeBtns>#mobHint,#homeBtns>#mapBuilderBtn,#homeBtns>#mobWatchBtn{grid-column:1/-1}#homeBtns .big{margin:5px 0;min-height:58px;width:100%}#homeBtns>#quickBtn{grid-column:1/-1}}
+@media (min-width:760px){#homeBtns{display:grid;grid-template-columns:repeat(2,300px);justify-content:center;column-gap:16px}#homeBtns>#homeCareer,#homeBtns>#resumeMatchBtn,#homeBtns>#homeHS,#homeBtns>.homeSmall,#homeBtns>.news,#homeBtns>#mobHint,#homeBtns>#mapBuilderBtn,#homeBtns>#mobWatchBtn{grid-column:1/-1}#homeBtns .big{margin:5px 0;min-height:58px;width:100%}#homeBtns>#quickBtn,#homeBtns>#campBtn{grid-column:1/-1}}
 /* end screen */
 #end .panel{max-width:760px;padding:22px 32px}#endTitle{font-size:46px}
 .eTop{display:flex;align-items:center;justify-content:center;gap:22px;margin:8px 0 6px;flex-wrap:wrap}.eTop .runStats{margin:0}.eTop .runStats b{font-size:21px;font-variant-numeric:tabular-nums}.eTop .runStats span{color:#a9bdd2}

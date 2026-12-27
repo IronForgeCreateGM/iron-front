@@ -74,6 +74,7 @@ function newGame(opts) {
   if (HG) { const tb = G.players.filter(P => P.ally === 1 && P.ai), n = tb.length; tb.forEach((P, k) => { P.stagger = Math.round((k * 7 % n) * 50); }); } // v6.0: 0..250 s staggered aggression for the six warlords
   if (typeof aiInit === 'function') G.players.forEach(p => p.ai && !p.horde && aiInit(p));
   if (EN && typeof endlessInit === 'function') endlessInit();
+  if (typeof campaignInit === 'function') campaignInit(); // v7.11.0 Operation Iron Front
   if (HG) G.players.forEach((P, k) => { if (P.aiS) P.aiS.next = k * 0.067; }); // v6.0: phase-shift bot think ticks so 6-8 bots never all re-plan (and re-path) on the same tick
   updFog();
   return G;
@@ -1108,13 +1109,18 @@ function stepGame() {
   if (G.ents.some(e => e.dead)) { const hadB = G.ents.some(e => e.dead && e.kind === 'b'); G.ents = G.ents.filter(e => !e.dead); G.idDirty = true; if (hadB) G.bver++; }
   for (const P of G.players) if (P.ai && !P.horde && typeof aiStep === 'function') { aiThink(P); if (G.f84 && typeof powerAI === 'function') powerAI(P); }
   if (G.end && typeof endlessStep === 'function') endlessStep(); // v7.0 Endless wave director
+  if (G.camp && typeof campaignStep === 'function') campaignStep(); // v7.11.0 campaign objectives
   if (G.tick % 6 === 0) updFog();
   if (G.tick % 15 === 0) {
     const KEY = { hq: 1, cc: 1, barracks: 1, factory: 1, airfield: 1, refinery: 1, tech: 1 };
     for (const P of G.players) if (!P.out && !P.horde && !G.ents.some(e => e.team === P.team && e.kind === 'b' && KEY[e.t])) { P.out = true; G.events.push({ e: 'eliminated', team: P.team }); for (const e of G.ents) if (e.team === P.team && e.kind === 'b') e.hp = 0; }
     const live = new Set(G.players.filter(P => !P.out).map(P => P.ally)), me = G.players[ME] ? G.players[ME].ally : 0;
-    if (live.size <= 1) { G.winAlly = [...live][0]; G.over = G.winAlly === me ? 'victory' : 'defeat'; }
-    else if (!live.has(me) && !(G.watch && !G.replay) && !(typeof NET !== 'undefined' && NET.online)) G.over = 'defeat'; // offline: stop once my side is out (v7.7.8: never while watching a bot game — it runs until one side is left)
+    const campHold = G.camp && !G.camp.done && G.camp.obj && (G.camp.obj.kind === 'holdBasin' || G.camp.obj.kind === 'skyShield');
+    if (!campHold) {
+      if (live.size <= 1) { G.winAlly = [...live][0]; G.over = G.winAlly === me ? 'victory' : 'defeat'; }
+      else if (!live.has(me) && !(G.watch && !G.replay) && !(typeof NET !== 'undefined' && NET.online)) G.over = 'defeat'; // offline: stop once my side is out (v7.7.8: never while watching a bot game — it runs until one side is left)
+    } else if (!live.has(me) && !(G.watch && !G.replay) && !(typeof NET !== 'undefined' && NET.online)) G.over = 'defeat';
+    if (G.over && G.camp && typeof campaignOnOver === 'function') campaignOnOver();
     if (G.tick % 300 === 0) G.hist.push({ t: G.time, p: G.players.map(P => ({ army: G.ents.reduce((a, e) => a + (e.team === P.team && e.kind === 'u' && e.t !== 'harv' ? UT[e.t].cost : 0), 0), mined: P.stats.mined | 0 })) });
   }
 }
