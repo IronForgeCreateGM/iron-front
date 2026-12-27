@@ -1,18 +1,21 @@
 'use strict';
 // ===== Renderer orchestrator: quality, lighting/env, instanced units, buildings, events, camera, picking =====
 const QUALITY = {
-  low:   { pr: 0.75, shadows: false, shadowSize: 1024, bloom: false, fxaa: false, msaa: 0, grass: 0, fx: 0.5, label: 'Low' },
-  med:   { pr: 1.25, sharpen: 0.2, shadows: true, shadowSize: 1024, bloom: true, fxaa: true, msaa: 0, grass: 0.3, fx: 0.75, label: 'Medium' },
-  high:  { pr: 2.0, sharpen: 0.25, shadows: true, shadowSize: 2048, bloom: true, fxaa: false, msaa: 2, grass: 0.55, fx: 1, label: 'High' },
-  quiet: { pr: 1.0, shadows: true, shadowSize: 1024, bloom: false, fxaa: true, msaa: 0, grass: 0.12, fx: 0.4, label: 'Quiet', quiet: 1 },
-  ultra: { pr: 2.0, sharpen: 0.3, shadows: true, shadowSize: 4096, bloom: true, fxaa: false, msaa: 4, grass: 0.85, fx: 1.2, label: 'Ultra' },
+  // v7.11.0: cinema / mblur / reflect / blastLights / weather / bloomAmt drive the cinematic layer + post
+  low:   { pr: 0.75, shadows: false, shadowSize: 1024, bloom: false, fxaa: false, msaa: 0, grass: 0, fx: 0.5, label: 'Performance', cinema: false, mblur: false, reflect: false, blastLights: false, weather: false },
+  med:   { pr: 1.25, sharpen: 0.22, shadows: true, shadowSize: 1024, bloom: true, bloomAmt: 0.32, fxaa: true, msaa: 0, grass: 0.35, fx: 0.85, label: 'Balanced', cinema: true, mblur: false, reflect: false, blastLights: true, weather: true },
+  high:  { pr: 2.0, sharpen: 0.3, shadows: true, shadowSize: 2048, bloom: true, bloomAmt: 0.52, fxaa: false, msaa: 2, grass: 0.65, fx: 1.2, label: 'Cinematic', cinema: true, mblur: true, reflect: true, blastLights: true, weather: true },
+  quiet: { pr: 1.0, shadows: true, shadowSize: 1024, bloom: false, fxaa: true, msaa: 0, grass: 0.12, fx: 0.4, label: 'Quiet', quiet: 1, cinema: false, mblur: false, reflect: false, blastLights: false, weather: false },
+  ultra: { pr: 2.0, sharpen: 0.34, shadows: true, shadowSize: 4096, bloom: true, bloomAmt: 0.58, fxaa: false, msaa: 4, grass: 0.95, fx: 1.45, label: 'Ultra Cinematic', cinema: true, mblur: true, reflect: true, blastLights: true, weather: true },
 };
 const R3 = { corpses: [], objs: new Map(), rs: new Map(), uiMesh: new Map(), markers: [], cam: { x: 12, y: 14, d: 30, tx: 12, ty: 14, td: 30 }, time: 0, uTime: { value: 0 }, sunDir: null, fps: 60, frames: 0, fpsT: 0, view: { x0: 0, y0: 0, x1: MW, y1: MH } };
 function detectQuality() {
+  try { const gl = R3.renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); R3.gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : (R3.gpu || ''); } catch (e) { R3.gpu = R3.gpu || ''; }
   if (QS.get('q') && QUALITY[QS.get('q')]) return QS.get('q');
   const saved = localStorage.getItem('if_quality'); if (saved && saved !== 'auto' && QUALITY[saved]) return saved;
-  try { const gl = R3.renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); const s = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
-    R3.gpu = s; if (/swiftshader|llvmpipe|software/i.test(s)) return 'low'; if (/intel/i.test(s) && !/iris xe|arc/i.test(s)) return 'med'; return 'high'; } catch (e) { return 'high'; }
+  try {
+    const s = R3.gpu || '';
+    if (/swiftshader|llvmpipe|software/i.test(s)) return 'low'; if (/intel/i.test(s) && !/iris xe|arc/i.test(s)) return 'med'; return 'high'; } catch (e) { return 'high'; }
 }
 function r3Init(el) {
   if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
@@ -20,17 +23,20 @@ function r3Init(el) {
   r.outputEncoding = THREE.LinearEncoding; r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
   r.info.autoReset = false; el.insertBefore(r.domElement, el.firstChild);
   const S = R3.scene = new THREE.Scene();
-  const fogC = new THREE.Color(0x8fa6b8); S.background = fogC; S.fog = new THREE.FogExp2(fogC, 0.0065);
+  // v7.11 Pass 2: golden-hour tactical lighting — warm key, cool fill, cinematic haze
+  const fogC = new THREE.Color(0x9aabbc); S.background = fogC; S.fog = new THREE.FogExp2(fogC, 0.0078);
   R3.camera = new THREE.PerspectiveCamera(34, 1, 0.5, 260);
-  R3.sunDir = new THREE.Vector3(-0.45, 0.78, -0.42).normalize();
-  R3.hemi = new THREE.HemisphereLight(0xc8dcff, 0x40351f, 0.15); S.add(R3.hemi);
-  const sun = R3.sun = new THREE.DirectionalLight(0xffe2bc, 3.0); sun.castShadow = true; sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.035; sun.shadow.radius = 3;
+  R3.sunDir = new THREE.Vector3(-0.62, 0.48, -0.38).normalize(); // lower golden-hour sun
+  R3.hemi = new THREE.HemisphereLight(0x9eb8e0, 0x3a2a18, 0.22); S.add(R3.hemi); // cool steel-blue sky fill
+  const sun = R3.sun = new THREE.DirectionalLight(0xffc078, 3.6); sun.castShadow = true; sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.035; sun.shadow.radius = 2.2;
   S.add(sun); S.add(sun.target);
   buildEnv();
   postInit(r);
   R3.raycaster = new THREE.Raycaster(); R3.ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  if (typeof cinDispose === 'function') cinDispose();
   buildTerrain3(); buildFx3(); buildMarkers();
-  R3.qName = detectQuality(); R3.auto = !QS.get('q') && (localStorage.getItem('if_quality') || 'auto') === 'auto';
+  R3.qName = detectQuality(); R3.auto = !QS.get('q') && (localStorage.getItem('if_quality') || 'auto') === 'auto'; // probe GPU before cinema (SwiftShader gates)
+  if (typeof cinBuild === 'function') cinBuild(); // v7.11.0 after FX + map (opaque density meshes; no alpha-plane whites)
   applyQuality(R3.qName);
   window.addEventListener('resize', r3Resize);
   makePortraits();
@@ -38,8 +44,8 @@ function r3Init(el) {
 function buildEnv() {
   const sky = new THREE.Scene();
   const mat = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { uSun: { value: R3.sunDir } }, vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader: `uniform vec3 uSun; varying vec3 vD; void main(){ float h = vD.y; vec3 zen = vec3(0.16,0.32,0.65), hor = vec3(0.75,0.82,0.9), gnd = vec3(0.22,0.2,0.16);
-      vec3 c = h > 0.0 ? mix(hor, zen, pow(h, 0.6)) : mix(hor*0.8, gnd, pow(-h, 0.4)); float s = max(dot(vD, uSun), 0.0); c += vec3(1.0,0.85,0.6) * (pow(s, 700.0) * 30.0 + pow(s, 12.0) * 0.5); gl_FragColor = vec4(c, 1.0); }` });
+    fragmentShader: `uniform vec3 uSun; varying vec3 vD; void main(){ float h = vD.y; vec3 zen = vec3(0.12,0.22,0.48), hor = vec3(0.95,0.62,0.38), gnd = vec3(0.18,0.14,0.12);
+      vec3 c = h > 0.0 ? mix(hor, zen, pow(h, 0.55)) : mix(hor*0.7, gnd, pow(-h, 0.4)); float s = max(dot(vD, uSun), 0.0); c += vec3(1.0,0.72,0.35) * (pow(s, 500.0) * 40.0 + pow(s, 8.0) * 0.85); gl_FragColor = vec4(c, 1.0); }` });
   sky.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), mat));
   const pm = new THREE.PMREMGenerator(R3.renderer); R3.scene.environment = pm.fromScene(sky, 0.02).texture; pm.dispose();
 }
@@ -50,6 +56,7 @@ function applyQuality(name) {
   if (R3.grass) { R3.grass.count = Math.floor(R3.grassMax * q.grass); R3.grass.visible = q.grass > 0; }
   FX.mul = q.fx; R3.fxBase = q.fx; if (R3.uLavaQ) R3.uLavaQ.value = name === 'quiet' ? 0 : 1;
   if (typeof texApply === 'function') texApply(); if (typeof propsApply === 'function') propsApply();
+  if (typeof cinApplyQuality === 'function') cinApplyQuality(q);
   r3Resize();
 }
 function r3Resize() {
@@ -134,7 +141,8 @@ function handleEvents() {
         else if (ev.w.big) { flash(p.x, p.y, p.z, 2.0, 1, 0.8, 0.5); for (let i = 0; i < 10 * FX.mul; i++) puff(p.x + rnd(0.5), p.y + rnd(0.5), p.z, 0.5, 2.0, 0.6, 0.55, 0.5); shake(0.15, s.x, s.y); }
         flash(p.x, p.y, p.z, big ? 0.9 : w === 'bullet' ? 0.35 : 0.55, 1, 0.8, 0.45);
         { const r0 = R3.rs.get(s.id); if (r0 && s.kind === 'u' && UT[s.t] && (UT[s.t].armor === 'inf' || UT[s.t].mech)) r0.kick = 1; }
-        if (big) { for (let i = 0; i < 4 * FX.mul; i++) puff(p.x + Math.cos(s.tang) * 0.2, p.y + Math.sin(s.tang) * 0.2, p.z, 0.25, 1.1, 0.55, 0.45, 0.3); const rs = R3.rs.get(s.id); if (rs) rs.recoil = 0.09; }
+        if (big) { for (let i = 0; i < 4 * FX.mul; i++) puff(p.x + Math.cos(s.tang) * 0.2, p.y + Math.sin(s.tang) * 0.2, p.z, 0.25, 1.1, 0.55, 0.45, 0.3); const rs = R3.rs.get(s.id); if (rs) { rs.recoil = 0.09; rs.rock = 1; } } // v7.11.0 hull rock on heavy shots
+        else if (w === 'cannon' || w === 'shell') { const rs = R3.rs.get(s.id); if (rs) { rs.recoil = Math.max(rs.recoil || 0, 0.07); rs.rock = 0.7; } }
         if (w === 'gat') { // v5.9 gatling: bright flash, ejected brass casings, faint gun smoke
           flash(p.x, p.y, p.z, 0.5, 1, 0.85, 0.4); const sx = -Math.sin(s.tang), sy = Math.cos(s.tang);
           for (let i = 0; i < 2 * FX.mul; i++) FX.spark.spawn(p.x - Math.cos(s.tang) * 0.45, p.y - Math.sin(s.tang) * 0.45, p.z, sx * (1.2 + Math.random()) + rnd(0.4), sy * (1.2 + Math.random()) + rnd(0.4), 1.2 + Math.random(), 0.7, 0.045, 0.04, 1, 0.75, 0.3, 1, 9, 0);
@@ -281,9 +289,14 @@ function r3Render(dt) {
       if (o.parts.glow) o.parts.glow.visible = Math.sin(R3.time * 4 + e.id) > -0.3;
       if (typeof glbSync === 'function') glbSync(o, e); // blender-trial: .glb building models (visual only)
       if (o.flag) flagUpdate(o, e, dt); // v7.7.7 country flag
-      if (o.piv.smoke && Math.random() < dt * 4 * FX.mul) puff(e.x + o.piv.smoke[0], e.y + o.piv.smoke[2], o.piv.smoke[1] + heightAt(e.x, e.y), 0.2, 2.5, 0.45, 0.35, 0.8);
+      if (o.piv.smoke && Math.random() < dt * (e.t === 'power' ? 9 : 4) * FX.mul) {
+        const sx = e.x + o.piv.smoke[0], sy = e.y + o.piv.smoke[2], sz = o.piv.smoke[1] + heightAt(e.x, e.y);
+        if (e.t === 'power') FX.smoke.spawn(sx + rnd(0.15), sy + rnd(0.15), sz, rnd(0.1), rnd(0.1), 1.4, 2.8, 0.18, 0.7, 0.72, 0.74, 0.78, 0.45, -0.02); // cooling-tower steam
+        else puff(sx, sy, sz, 0.2, 2.5, 0.45, 0.35, 0.8);
+      }
       const f = e.hp / e.mhp;
-      if (f < 0.5 && Math.random() < dt * (f < 0.25 ? 14 : 6) * FX.mul) puff(e.tx + Math.random() * e.w, e.ty + Math.random() * e.h, 0.9, 0.35, 2.4, 0.09, 0.75, 1.0);
+      if (f < 0.5 && Math.random() < dt * (f < 0.25 ? 14 : 8) * FX.mul) puff(e.tx + Math.random() * e.w, e.ty + Math.random() * e.h, 0.9, 0.35, 2.4, 0.09, 0.75, 1.0);
+      if (f < 0.5 && Math.random() < dt * 10 * FX.mul) sparks(e.tx + Math.random() * e.w, e.ty + Math.random() * e.h, 0.85 + Math.random() * 0.4, 4, 2.4);
       if (f < 0.3 && Math.random() < dt * 14 * FX.mul) FX.fire.spawn(e.tx + Math.random() * e.w, e.ty + Math.random() * e.h, 0.7, 0, 0, 1.0, 0.6, 0.3, 0.6, 1, 0.5, 0.15, 0.9, -1);
       if (e.repair && Math.random() < dt * 6) FX.spark.spawn(e.x + rnd(e.w * 0.6), e.y + rnd(e.h * 0.6), 1.2, 0, 0, 1, 0.6, 0.15, 0.08, 0.3, 1, 0.4, 1, 0);
       if (e.sel || e.id === R3.hoverId) { const im = e.sel ? (e.team === ME ? R3.ringSel : R3.ringEnemy) : R3.ringHover; const i = e.sel ? (e.team === ME ? nSel++ : nEn++) : nHov++; if (i < im.instanceMatrix.count) im.setMatrixAt(i, T.l.compose(T.p.set(e.x, heightAt(e.x, e.y) + 0.2, e.y), T.q.identity(), T.s.set(e.w * 0.78, 1, e.h * 0.78))); }
@@ -317,12 +330,16 @@ function r3Render(dt) {
         poseRig(U, ii, T.b, rs, pv.legs, m * 1.7, 0);
       }
     } else {
+    // v7.11.0: subtle hull rock after heavy shots (render-only; decays every frame)
+    rs.rock = Math.max(0, (rs.rock || 0) - dt * 3.2);
+    const rock = rs.rock * 0.045;
+    T.e.set((d.jet ? -Math.max(-0.7, Math.min(0.7, rs.bank)) : rock * Math.sin((rs.ang || 0) * 2)), -(d.armor === 'inf' ? rs.tang : rs.ang), (air && !d.jet ? (moving ? -0.18 : 0) : rock * 0.6), 'YXZ'); T.q.setFromEuler(T.e);
     T.b.compose(T.p.set(rs.x, rs.z + bob, rs.y), T.q, T.s.set(vs, vs, vs));
     U.parts.body.setMatrixAt(i, T.b);
     }
     const sgk = !e.sg ? 0 : e.sg === 2 ? 1 : e.sg === 1 ? Math.min(1, (G.time - e.sgT) / SIEGE.dep) : Math.max(0, 1 - (G.time - e.sgT) / SIEGE.pack); // v6.2 Howler siege deploy
     if (U.parts.spade) { const k = Math.max(0.001, sgk); T.l.compose(T.p.set(pv.spade[0], pv.spade[1], pv.spade[2]), T.q.identity(), T.s.set(k, 1, k)); U.parts.spade.setMatrixAt(i, T.t.multiplyMatrices(T.b, T.l)); }
-    if (U.parts.turret) { T.e.set(0, -(rs.tang - rs.ang), sgk * 0.32); T.q.setFromEuler(T.e); T.l.compose(T.p.set(pv.turret[0] - rs.recoil, pv.turret[1] + sgk * 0.05, pv.turret[2]), T.q, T.one); U.parts.turret.setMatrixAt(i, T.t.multiplyMatrices(T.b, T.l)); }
+    if (U.parts.turret) { T.e.set(0, -(rs.tang - rs.ang), sgk * 0.32); T.q.setFromEuler(T.e); T.l.compose(T.p.set(pv.turret[0] - (rs.recoil || 0), pv.turret[1] + sgk * 0.05, pv.turret[2]), T.q, T.one); U.parts.turret.setMatrixAt(i, T.t.multiplyMatrices(T.b, T.l)); }
     if (U.parts.rotor) { if (e.t === 'harv') T.e.set(0, 0, -rs.spin); else T.e.set(0, rs.spin, 0); T.q.setFromEuler(T.e); T.l.compose(T.p.set(pv.rotor[0], pv.rotor[1], pv.rotor[2]), T.q, T.one); U.parts.rotor.setMatrixAt(i, T.t.multiplyMatrices(T.b, T.l)); }
     if (U.parts.load) { const lf = e.load / HARV_CAP; T.l.compose(T.p.set(pv.load[0], pv.load[1], pv.load[2]), T.q.identity(), T.s.set(1, Math.max(0.001, lf), 1)); U.parts.load.setMatrixAt(i, T.t.multiplyMatrices(T.b, T.l)); }
     // contact shadow + rings
@@ -331,9 +348,27 @@ function r3Render(dt) {
     if (e.sel || e.id === R3.hoverId) { const im = e.sel ? (e.team === ME ? R3.ringSel : R3.ringEnemy) : R3.ringHover; const j = e.sel ? (e.team === ME ? nSel++ : nEn++) : nHov++; const s = d.r * 1.15 + 0.1; if (j < im.instanceMatrix.count) im.setMatrixAt(j, T.l.compose(T.p.set(rs.x, gz + 0.06, rs.y), T.q.identity(), T.s.set(s, 1, s))); }
     // ambient unit fx
     if (e.t === 'harv' && e.hst === 'mine' && Math.random() < dt * 10 * FX.mul) FX.smoke.spawn(rs.x + Math.cos(rs.ang) * 0.7, rs.y + Math.sin(rs.ang) * 0.7, gz + 0.2, rnd(0.5), rnd(0.5), 0.5, 1.2, 0.2, 0.6, 0.55, 0.45, 0.28, 0.5, 0);
-    if (d.jet && e.js !== 'landed' && Math.random() < dt * 25 * FX.mul) FX.smoke.spawn(rs.x - Math.cos(rs.ang) * 0.8, rs.y - Math.sin(rs.ang) * 0.8, rs.z, 0, 0, 0, 0.6, 0.05, 0.12, 0.85, 0.85, 0.85, 0.35, 0);
-    if (!air && d.armor !== 'inf' && moving && Math.random() < dt * 8 * FX.mul) FX.smoke.spawn(rs.x - Math.cos(rs.ang) * d.r, rs.y - Math.sin(rs.ang) * d.r, gz + 0.08, rnd(0.3), rnd(0.3), 0.2, 1.0, 0.15, 0.5, 0.5, 0.45, 0.36, 0.35, 0);
-    if (e.hp / e.mhp < 0.35 && d.armor !== 'inf' && Math.random() < dt * 8 * FX.mul) puff(rs.x, rs.y, rs.z + 0.4, 0.15, 1.4, 0.1, 0.7, 0.8);
+    if (d.jet && e.js !== 'landed') {
+      const ca = Math.cos(rs.ang), sa = Math.sin(rs.ang);
+      if (Math.random() < dt * 32 * FX.mul) { // afterburner plume
+        FX.smoke.spawn(rs.x - ca * 0.85, rs.y - sa * 0.85, rs.z, -ca * 0.4, -sa * 0.4, 0, 0.55, 0.04, 0.1, 0.9, 0.9, 0.92, 0.32, 0);
+        if (FX.ember) FX.ember.spawn(rs.x - ca * 0.95, rs.y - sa * 0.95, rs.z, -ca * 2.4, -sa * 2.4, 0, 0.22, 0.1, 0.035, 1, 0.5, 0.12, 0.95, 0);
+      }
+      // Pass 2: crisp wingtip condensation trails
+      if (FX.streak && Math.random() < dt * 40 * FX.mul) {
+        const wx = -sa * 0.55, wy = ca * 0.55;
+        for (const s of [-1, 1]) FX.streak.spawn(rs.x + wx * s - ca * 0.15, rs.y + wy * s - sa * 0.15, rs.z, -ca * 3.5, -sa * 3.5, 0.02, 0.18, 0.12, 0.02, 0.92, 0.95, 1, 0.55, 0, 0);
+      }
+    }
+    if (!air && d.armor !== 'inf' && moving && Math.random() < dt * (e.t === 'heavy' || e.t === 'tsar' ? 16 : 8) * FX.mul) FX.smoke.spawn(rs.x - Math.cos(rs.ang) * d.r, rs.y - Math.sin(rs.ang) * d.r, gz + 0.08, rnd(0.3), rnd(0.3), 0.2, 1.0, e.t === 'heavy' || e.t === 'tsar' ? 0.22 : 0.15, 0.5, 0.5, 0.45, 0.36, 0.35, 0);
+    // v7.11.0 night headlights on vehicles
+    if (!air && d.armor !== 'inf' && (R3.night || 0) > 0.45 && inView(rs.x, rs.y) && Math.random() < dt * 4) flash(rs.x + Math.cos(rs.ang) * d.r * 1.1, rs.y + Math.sin(rs.ang) * d.r * 1.1, gz + 0.25, 0.22, 1, 0.92, 0.7);
+    // Pass 2: battle damage life — trailing smoke + orange sparks below 50% HP
+    { const hpK = e.hp / e.mhp; if (hpK < 0.5 && d.armor !== 'inf' && inView(rs.x, rs.y)) {
+      if (Math.random() < dt * (10 + (0.5 - hpK) * 18) * FX.mul) puff(rs.x + rnd(0.2), rs.y + rnd(0.2), rs.z + 0.35, 0.18 + (0.5 - hpK) * 0.25, 1.6, 0.08, 0.75, 0.9);
+      if (hpK < 0.35 && Math.random() < dt * 12 * FX.mul) sparks(rs.x, rs.y, rs.z + 0.3, 3, 2.2);
+      if (hpK < 0.25 && Math.random() < dt * 3 * FX.mul && typeof cinOilSpawn === 'function') cinOilSpawn(rs.x + rnd(0.3), rs.y + rnd(0.3), 0.55);
+    } }
   }
   R3.corpses = R3.corpses.filter(c => R3.time - c.t0 < 9);
   for (const c of R3.corpses) { const rs = c.rs; if (!inView(rs.x, rs.y)) continue; if (!UT[c.t]) { c.t0 = -1e9; continue; } const U = unitIM(c.t, c.team), pv = U.model.piv; if (!pv.legs) { c.t0 = -1e9; continue; } // v7.0.3: legless models (the Colossus boss is mech:1 but a tank) have no rig to collapse — this threw every frame and froze the game on the boss kill
@@ -351,6 +386,7 @@ function r3Render(dt) {
   if (G.tick % 300 === 0) for (const id of [...R3.rs.keys()]) if (!alive.has(id)) R3.rs.delete(id);
   for (const mk of R3.markPool) if (mk.t > 0) { mk.t -= dt; mk.m.scale.setScalar(0.2 + mk.t * 1.4); mk.m.material.opacity = mk.t * 2; if (mk.t <= 0) mk.m.visible = false; }
   juiceFrame(dt); updFx(dt); if (G.desert) desertFx(dt);
+  if (typeof cinFrame === 'function') cinFrame(dt); // v7.11.0 cinematic layer (tracks, weather, reflect, blast lights) — before post
   updFogTex(dt);
   for (const v of R3.vents || []) if (inView(v.x, v.y) && Math.random() < dt * 9 * FX.mul && (!G.opts.fog || seen0(idx(Math.floor(v.x), Math.floor(v.y))))) FX.smoke.spawn(v.x + rnd(0.3), v.y + rnd(0.3), heightAt(v.x, v.y) + 0.15, rnd(0.15), rnd(0.15), 0.7, 1.6, 0.12, 0.5, 0.35, 0.95, 0.8, 0.35, 0);
   if (G.oreVer !== R3.oreVer) { R3.oreVer = G.oreVer; updOre(); }

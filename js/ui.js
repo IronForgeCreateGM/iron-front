@@ -436,6 +436,8 @@ function minimap() {
     b.putImageData(img, 0, 0);
   }
   x.imageSmoothingEnabled = true; x.drawImage(UI.mmBase, 0, 0, c.width, c.height);
+  // v7.11.0: soft vignette on the minimap so the view-box and units pop
+  { const g = x.createRadialGradient(c.width / 2, c.height / 2, c.width * 0.35, c.width / 2, c.height / 2, c.width * 0.72); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.28)'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); }
   const TS = window.IF_TSHAPE && IF_TSHAPE.on() ? IF_TSHAPE : null; // v7.9.32 team shapes (colour-blind friendly)
   for (const e of G.ents) { if (!visibleTo0(e)) continue; x.fillStyle = MMCOL[e.team] || '#ff5040'; if (TS && e.team >= 0 && e.team < 8) { if (e.kind === 'b') TS.draw(x, e.team, (e.tx + e.w / 2) * s, (e.ty + e.h / 2) * s, Math.max(3.2, Math.min(e.w, e.h) * s * 0.55), null, 1); else TS.draw(x, e.team, e.x * s, e.y * s, 2.3, null, 0.8); continue; } if (e.kind === 'b') x.fillRect(e.tx * s, e.ty * s, e.w * s, e.h * s); else x.fillRect(e.x * s - 1.5, e.y * s - 1.5, 3, 3); }
   for (const d of G.derricks || []) { if (d.op) { x.fillStyle = d.owner >= 0 ? MMCOL[d.owner] : '#ffd060'; x.beginPath(); x.moveTo(d.x * s, d.y * s - 5); x.lineTo(d.x * s + 5, d.y * s); x.lineTo(d.x * s, d.y * s + 5); x.lineTo(d.x * s - 5, d.y * s); x.closePath(); x.fill(); x.strokeStyle = '#000'; x.stroke(); continue; } if (TS && d.owner >= 0 && d.owner < 8) { TS.draw(x, d.owner, d.x * s, d.y * s, 3, null, 1); continue; } x.fillStyle = d.owner >= 0 ? MMCOL[d.owner] : '#ddd'; x.fillRect(d.x * s - 2.5, d.y * s - 2.5, 5, 5); x.strokeStyle = '#000'; x.strokeRect(d.x * s - 2.5, d.y * s - 2.5, 5, 5); }
