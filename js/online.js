@@ -70,7 +70,7 @@ function onlJoinRoom(code) {
   const live = sub => host || !chosen || chosen === sub;
   const room = { getPeers: () => { const o = {}; for (const x of subs) if (live(x)) Object.assign(o, x.room.getPeers()); return o; }, leave: () => subs.forEach(x => { try { x.room.leave(); } catch (e) {} }), subs };
   ONL.room = room;
-  for (const name of ['lobby', 'hello', 'ready', 'pref', 'chat', 'start', 'kick', 'in', 'turn', 'hash', 'desync', 'pg', 'po', 'sync', 'rejoin']) {
+  for (const name of ['lobby', 'hello', 'ready', 'pref', 'chat', 'start', 'kick', 'in', 'turn', 'hash', 'desync', 'pg', 'po', 'sync', 'rejoin', 'mg']) {
     const sends = subs.map(sub => { const a = sub.room.makeAction(name); const send = Array.isArray(a) ? (d, to) => a[0](d, to || null) : (d, to) => a.send(d, to ? { target: to } : undefined);
       const onm = (d, pid) => { if (!host && !chosen && ((name === 'lobby' && d && d.peers && typeof d.peers === 'object' && Object.prototype.hasOwnProperty.call(d.peers, sub.T.selfId)) || (name === 'sync' && ONL.started && NET.recon && d && d.full))) commit(sub, pid); /* v7.9.8: a reconnecting guest commits to the route the host resync came over */ if (!live(sub)) return; via[pid] = via[pid] || sub; onlDispatch(name, d, pid); };
       if (Array.isArray(a)) a[1]((d, pid) => onm(d, pid)); else a.onMessage = (d, meta) => onm(d, meta && meta.peerId || meta);
@@ -375,7 +375,9 @@ function onlBegin(o) {
   ONL.leaveCbs = []; // fresh leave handlers for this match (NET.begin will re-register)
   if (o.me == null) { onlStatus('You were not assigned a slot.'); return; }
   audioInit(); document.getElementById('menu').style.display = 'none';
-  startGame('normal', { slots: o.slots, seed: o.seed, me: o.me, map: o.map, cmap: o.cmap, peace: o.peace, fog: o.fog !== false, online: { tr: onlTransport, host: o.host, me: o.me, humans: o.humans, peerTeam: o.peerTeam, hostPeer: o.hostPeer, migrate: !!o.migrate, selfPid: o.selfPid || null, teamCid: o.teamCid || {}, cid: ONL.cid || null } });
+  // v7.10.1: private rooms with 3+ humans: if the host is gone for good (not back after 12 s), the remaining players elect a new host and keep playing together (Quick Match already did)
+  const roomMig = o.migrate == null && Array.isArray(o.humans) && o.humans.length >= 3 && !!ONL.selfId && !(typeof QM !== 'undefined' && QM.state === 'started');
+  startGame('normal', { slots: o.slots, seed: o.seed, me: o.me, map: o.map, cmap: o.cmap, peace: o.peace, fog: o.fog !== false, online: { tr: onlTransport, host: o.host, me: o.me, humans: o.humans, peerTeam: o.peerTeam, hostPeer: o.hostPeer, migrate: !!o.migrate || roomMig, migGraceMs: roomMig ? 12000 : 0, selfPid: o.selfPid || (roomMig ? ONL.selfId : null), teamCid: o.teamCid || {}, cid: ONL.cid || null } });
   announce('Online match — lockstep ' + NET.DELAY + ' ticks', 'net0', 1);
 }
 function onlInitUI() {
