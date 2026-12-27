@@ -614,7 +614,16 @@ function derricksUpdate(dt) {
 function dayNight(dt) {
   if (!R3.sun || (typeof UI !== 'undefined' && UI.set && UI.set.noNight)) return;
   if (!R3.dn0) R3.dn0 = { sun: R3.sun.intensity, hemi: R3.hemi.intensity, sc: R3.sun.color.clone(), fog: R3.scene.fog.color.clone(), env: R3.scene.environment };
-  const ph = ((G.time || 0) / 480 + 0.15) % 1, day = 0.5 + 0.5 * Math.cos(ph * Math.PI * 2), k = 0.28 + 0.72 * Math.min(1, Math.max(0, (day - 0.15) / 0.55));
+  // Showcase night maps (Blackout Foundry): pin dusk/night so emissives, tracers and headlights pop. Render-only.
+  let k;
+  if (G.nightMap) {
+    k = 0.22;
+    R3.sun.intensity = R3.dn0.sun * k; R3.hemi.intensity = R3.dn0.hemi * 0.55;
+    R3.sun.color.copy(R3.dn0.sc).lerp(new THREE.Color(0x6a7fb8), 0.75).lerp(new THREE.Color(0xff8a4a), 0.18);
+    R3.scene.fog.color.set(0x1a2230); if (R3.scene.background && R3.scene.background.isColor) R3.scene.background.set(0x121820);
+    R3.night = 0.85; if (POST.final) POST.final.uniforms.uExpo.value = 0.92; R3.scene.fog.density = 0.0085; return;
+  }
+  const ph = ((G.time || 0) / 480 + 0.15) % 1, day = 0.5 + 0.5 * Math.cos(ph * Math.PI * 2); k = 0.28 + 0.72 * Math.min(1, Math.max(0, (day - 0.15) / 0.55));
   R3.sun.intensity = R3.dn0.sun * k; R3.hemi.intensity = R3.dn0.hemi * (0.6 + 0.4 * k);
   R3.sun.color.copy(R3.dn0.sc).lerp(new THREE.Color(0x8fa8ff), 1 - k).lerp(new THREE.Color(0xffa060), Math.max(0, 0.35 - Math.abs(day - 0.35)) * 1.6);
   R3.scene.fog.color.copy(R3.dn0.fog).multiplyScalar(0.35 + 0.65 * k); if (R3.scene.background && R3.scene.background.isColor) R3.scene.background.copy(R3.scene.fog.color);

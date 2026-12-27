@@ -67,7 +67,7 @@ function glbSync(o, e) { // called once per frame per visible building (render.j
 // so each glb part node is baked into one geometry: colour = material colour (team-recoloured), pbr attr = (metal, rough, emissive).
 // v7.6.4: 'drone' left out on purpose: the Iran Shahed uses the original v7.0 procedural design again (models.js drone), drawn bigger in render.js.
 GLB.UNITS = new Set(['heavy', 'scout', 'harv', 'arty', 'aa', 'tsar', 'jet', 'intercept', 'bomber', 'stealth', 'medevac', 'gunship', 'rifle', 'rocketeer', 'engineer', 'sniper', 'kommando', 'marine', 'titan', 'raijin', 'raijinJ', 'colossus']);
-GLB.HULL = { Hull: 0.62, HullDark: 0.4, Canvas: 0.4 }; // share of team colour mixed into ground-vehicle hull materials (tracks, guns and steel stay as modelled)
+GLB.HULL = { Hull: 0.68, HullDark: 0.46, Canvas: 0.45 }; // v7.11: slightly stronger team hull tint so blue-vs-red stays crystal clear at RTS zoom; national markings are separate procedural accents
 function glbUnitFile(t) { return 'u_' + t + (glbLod() ? '_lod1' : ''); }
 function glbBake(meshes, rel, team, air) { // meshes -> one non-indexed geometry with position/normal/color/pbr (rel: Matrix4 inverse of part frame)
   // air: aircraft are centred on y=0, so pbr.z gets a tiny 0.005 marker that turns off the shader's ground-dirt band, and team paint is pushed toward the bright team colour so sides read from RTS zoom

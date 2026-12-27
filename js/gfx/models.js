@@ -141,6 +141,10 @@ const UNIT_MODELS = {
     for (const z of [-0.14, 0.14]) B.cyl('body', 0.028, 0.18, COL.GUN, PBR.DARKM, -0.58, 0.48, z, { seg: 6 });
     B.cyl('body', 0.008, 0.55, COL.GUN, PBR.DARKM, -0.2, 0.72, 0.22, { seg: 4 });
     for (const z of [-0.2, 0.2]) { B.glow('body', 0.03, 0.05, 0.07, COL.HEAD, 0.62, 0.36, z); B.cyl('body', 0.035, 0.16, COL.GUN, PBR.DARKM, -0.56, 0.42, z, { rz: Math.PI / 2 }); }
+    // subtle national flank stripes (faction identity) — small enough that full-hull team colour still dominates
+    { const fac = (typeof G !== 'undefined' && G.players && G.players[B.team]) ? G.players[B.team].fac : null;
+      const TRI = (typeof FAC_TRI !== 'undefined' && FAC_TRI[fac]) ? FAC_TRI[fac] : null;
+      if (TRI) for (let k = 0; k < 3; k++) for (const sd of [1, -1]) B.box('body', 0.035, 0.1, 0.09, TRI[k], PBR.PAINT, sd * 0.48, 0.42, (k - 1) * 0.1, { bevel: 0 }); }
     B.piv.turret = [-0.04, 0.48, 0];
     B.box('turret', 0.56, 0.18, 0.46, 'T', PBR.PAINT, 0, 0.09, 0); B.box('turret', 0.2, 0.14, 0.4, 'TD', PBR.PAINT, -0.3, 0.08, 0);
     B.box('turret', 0.12, 0.14, 0.3, COL.STEEL, PBR.METAL, 0.3, 0.08, 0);
@@ -529,7 +533,7 @@ const BLD_MODELS = {
     B.piv.head = [0, 2.2, 0]; B.sph('head', 0.15, 0x66bbff, PBR.GLOW, 0, 0, 0, { seg: 16 }); B.torus('head', 0.1, 0.02, IRON, PBR.METAL, 0, -0.13, 0, { rx: Math.PI / 2 }); B.piv.tip = 0.1;
   },
   gatling(B) { // v5.9 France Tourelle Gatling: armoured octagonal plinth, blue/white/red trim, yawing head with a six-barrel rotary cluster (part 'gat' rolls)
-    const NAVY = 0x23356b, RED = 0xb8262c, WH = 0xd8d8d0;
+    const NAVY = 0x002395, RED = 0xed2939, WH = 0xe8e8e0; // v7.11: match sharpened France FAC_TRI
     B.cyl('body', 0.47, 0.2, COL.CONCD, PBR.CONC, 0, 0.1, 0, { seg: 8 }); B.cyl('body', 0.4, 0.26, COL.STEEL, PBR.METAL, 0, 0.32, 0, { rt: 0.32, seg: 8 });
     for (let k = 0; k < 8; k++) { const a = k * 0.785 + 0.39; B.box('body', 0.07, 0.2, 0.2, 'T', PBR.PAINT, Math.cos(a) * 0.4, 0.3, Math.sin(a) * 0.4, { ry: -a, bevel: 0.01 }); }
     for (const [c, y] of [[NAVY, 0.46], [WH, 0.49], [RED, 0.52]]) B.cyl('body', 0.34, 0.03, c, PBR.PAINT, 0, y, 0, { seg: 16 });
@@ -592,7 +596,7 @@ const BLD_MODELS = {
   },
   gcannon(B) { // v6.0 Grand Cannon rework: fortified octagonal bastion, massive armoured turret, long 3-section barrel + muzzle brake (part 'gun' recoils)
     const fac = (typeof G !== 'undefined' && G.players && G.players[B.team]) ? G.players[B.team].fac : 'fra';
-    const TRI = { fra: [0x1f3b8c, 0xe8e8e0, 0xc8232c], usa: [0x2b2f6b, 0xe8e8e0, 0xb22234], rus: [0xe8e8e0, 0x1e48a8, 0xc8232c], ger: [0x1a1a1a, 0xc8232c, 0xe0b020], bra: [0x009c3b, 0xffd400, 0x1a3a8a] }[fac] || ['TA', 'TL', 'TA'];
+    const TRI = (typeof FAC_TRI !== 'undefined' && FAC_TRI[fac]) ? FAC_TRI[fac] : { fra: [0x002395, 0xe8e8e0, 0xed2939], usa: [0x3c3b6e, 0xe8e8e0, 0xb22234], rus: [0xe8e8e0, 0x0039a6, 0xd52b1e], ger: [0x1a1a1a, 0xdd0000, 0xffce00], bra: [0x009c3b, 0xffdf00, 0x002776] }[fac] || ['TA', 'TL', 'TA'];
     const CON = 0x7d7a70, COND = 0x5c5a53, ARM = COL.STEEL;
     // bastion: stepped octagonal concrete fort with buttresses, firing-step parapet, armour skirt, team band + national stripes
     B.cyl('body', 1.02, 0.28, COND, PBR.CONC, 0, 0.14, 0, { rt: 0.98, seg: 8 }); B.cyl('body', 0.94, 0.3, CON, PBR.CONC, 0, 0.42, 0, { rt: 0.84, seg: 8 });

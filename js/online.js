@@ -173,7 +173,7 @@ function onlCopyText(text, btn) {
   else done(false);
 }
 function onlOccupied() { const s = new Set(); if (ONL.meRow != null && ONL.meRow >= 0) s.add(ONL.meRow); for (const p of Object.values(ONL.peers || {})) if (p && p.row != null) s.add(p.row | 0); return s; }
-function onlFfaMap() { const ms = document.getElementById('mapSel'), mv = ms && ms.value; return mv === 'razorwheel' || mv === 'shatteredmoon' || mv === 'deltakings' || mv === 'labyrinth' || mv === 'riftcanyon'; }
+function onlFfaMap() { const ms = document.getElementById('mapSel'), mv = ms && ms.value; return mv === 'razorwheel' || mv === 'shatteredmoon' || mv === 'deltakings' || mv === 'labyrinth' || mv === 'riftcanyon' || mv === 'portbastion' || mv === 'ironridge' || mv === 'blackout'; }
 function onlPrepHostSlots() { // v7.9.7: You + one open seat; leftover AI rows close so an 8-player map is not 1v7 Hard AI
   const rows = lobbyRead();
   let me = rows.findIndex(r => r[0] === 'human'); if (me < 0) { me = 0; rows[0][0] = 'human'; }
